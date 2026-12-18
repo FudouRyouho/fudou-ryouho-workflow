@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline/promises';
-import { dataDir, loadConfig, saveConfig } from './config.js';
+import path from 'node:path';
+import { dataDir, loadConfig, saveConfig, validateSetting } from './config.js';
+import { configCommand, targetCommand } from './config-cmd.js';
 import { syncAll } from './sync.js';
 import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
 import { PACKAGE_JSON } from './paths.js';
@@ -12,6 +14,8 @@ const HELP = `Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
   fudou-ryouho-workflow sync [--dry-run]
+  fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
+  fudou-ryouho-workflow target list|add|remove claude|--file <path>
   fudou-ryouho-workflow backup list
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync]      check only: new release, local Unison; --sync then syncs
@@ -29,7 +33,7 @@ function parse(args, { positional = false } = {}) {
     else if (a === '--latest') opts.latest = true;
     else if (positional && !a.startsWith('--')) opts.ids.push(a);
     else if (a === '--target') opts.targets.push({ name: args[++i] });
-    else if (a === '--file') opts.targets.push({ file: args[++i] });
+    else if (a === '--file') opts.targets.push({ file: path.resolve(args[++i]) });
     else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = args[++i];
     else throw new Error(`Unknown option "${a}".`);
   }
@@ -61,6 +65,10 @@ export async function main(argv, io = {}) {
       if (!config) { log('No config found. Run "install" first.'); return 1; }
       report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
       return 0;
+    }
+    if (cmd === 'config' || cmd === 'target') {
+      const code = (cmd === 'config' ? configCommand : targetCommand)(rest, { dir, home, log });
+      if (code !== null) return code;
     }
     if (cmd === 'backup' && rest[0] === 'list') {
       parse(rest.slice(1));
@@ -103,12 +111,7 @@ export async function main(argv, io = {}) {
       for (const [flag, key] of Object.entries(FLAG_TO_KEY)) {
         if (!values[key]) values[key] = await ask(`${flag.slice(2)}: `);
       }
-      for (const key of ['unisonRemote', 'hubHome']) {
-        if (!/^(\/|~)/.test(values[key])) {
-          log(`Error: "${key}" must be an absolute POSIX path on the hub, got "${values[key]}". In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 or answer the prompt instead of passing the flag.`);
-          return 1;
-        }
-      }
+      for (const key of ['unisonRemote', 'hubHome']) validateSetting(key, values[key]);
       let targets = opts.targets.length ? opts.targets : previous?.targets ?? [];
       if (!targets.length) {
         const answer = await ask('Targets (comma separated: claude, or a file path): ');
@@ -116,7 +119,7 @@ export async function main(argv, io = {}) {
           .map((s) => (s === 'claude' ? { name: s } : { file: s }));
       }
       if (!targets.length) { log('At least one target is required.'); return 1; }
-      const config = { values, targets };
+      const config = { ...previous, values, targets };
       const results = syncAll({ config, dir, home, env, platform, dryRun: false });
       saveConfig(dir, config);
       report(log, results, false);

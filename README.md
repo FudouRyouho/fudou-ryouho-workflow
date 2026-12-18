@@ -44,6 +44,8 @@ fudou-ryouho-workflow upgrade
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
+| `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
+| `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
 | `restore <id>\|--latest [--dry-run]` | Puts the files of a snapshot back at their original paths. It verifies every file against its checksum first and refuses the whole restore on any mismatch. Files that would change are snapshotted first, so a restore can be undone by restoring the "pre-restore" snapshot. Works without a config. Run `sync` afterwards if you want the current rules back. |
 | `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |

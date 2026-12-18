@@ -1,18 +1,58 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { VALUE_KEYS } from './render.js';
+
+export const CONFIG_VERSION = 1;
+export const SETTING_KEYS = [...VALUE_KEYS, 'backupKeep'];
 
 export function dataDir(env, home = os.homedir()) {
   return env.FUDOU_RYOUHO_WORKFLOW_HOME || path.join(home, '.fudou-ryouho-workflow');
 }
 
+export const configPath = (dir) => path.join(dir, 'config.json');
+
+/** Validate and normalize one setting. Throws a clear error; never returns an invalid value. */
+export function validateSetting(key, raw) {
+  if (!SETTING_KEYS.includes(key)) throw new Error(`Unknown key "${key}". Keys: ${SETTING_KEYS.join(', ')}.`);
+  const value = typeof raw === 'string' ? raw.trim() : raw;
+  if (key === 'backupKeep') {
+    const n = typeof value === 'number' ? value : /^\d+$/.test(value) ? Number(value) : NaN;
+    if (!Number.isInteger(n) || n < 1) throw new Error('Invalid "backupKeep": it must be an integer >= 1.');
+    return n;
+  }
+  if (key === 'unisonRemote' || key === 'hubHome') {
+    if (!/^(\/|~)/.test(value ?? '')) {
+      throw new Error(`"${key}" must be an absolute POSIX path on the hub, got "${raw}". In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 or answer the prompt instead of passing the flag.`);
+    }
+    return value;
+  }
+  if (!value) throw new Error(`"${key}" must not be empty.`);
+  return value;
+}
+
+const validTarget = (t) => t && typeof t === 'object' && (typeof t.name === 'string' || typeof t.file === 'string');
+
 export function loadConfig(dir) {
-  const file = path.join(dir, 'config.json');
+  const file = configPath(dir);
   if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`${file} is not valid JSON (${err.message}). Fix or delete it, then run "install".`);
+  }
+  const corrupt = () => new Error(`${file} is corrupt: expected "values" (object), "targets" (list of {name} or {file}) and an integer "version". Fix or delete it, then run "install".`);
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw corrupt();
+  if (!config.values || typeof config.values !== 'object' || !Array.isArray(config.targets) || !config.targets.every(validTarget)) throw corrupt();
+  if (config.version !== undefined && (!Number.isInteger(config.version) || config.version < 1)) throw corrupt();
+  if (config.version > CONFIG_VERSION) {
+    throw new Error(`${file} was written by a newer CLI (config version ${config.version}; this CLI supports ${CONFIG_VERSION}). Run "upgrade".`);
+  }
+  return { ...config, version: config.version ?? CONFIG_VERSION };
 }
 
 export function saveConfig(dir, config) {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
+  fs.writeFileSync(configPath(dir), `${JSON.stringify({ ...config, version: CONFIG_VERSION }, null, 2)}\n`);
 }
