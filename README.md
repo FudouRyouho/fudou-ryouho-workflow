@@ -21,12 +21,22 @@ The CLI injects a rules block between two markers and never touches anything out
 - Malformed markers (orphan, duplicated, reversed) make the CLI refuse to write.
 - Rule templates contain placeholders. Your own values (host, GitHub user, Unison path, hub home directory) are asked at `install`, stored in `~/.fudou-ryouho-workflow/config.json` and never committed.
 
+## Install
+
+Once a release exists (see [docs/release.md](docs/release.md)):
+
+```sh
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.1.0
+```
+
+From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
+
 ## Usage
 
 ```sh
-node bin/fudou-ryouho-workflow.js install --target claude
-node bin/fudou-ryouho-workflow.js sync --dry-run
-node bin/fudou-ryouho-workflow.js sync
+fudou-ryouho-workflow install --target claude
+fudou-ryouho-workflow sync --dry-run
+fudou-ryouho-workflow sync
 ```
 
 | Command | What it does |

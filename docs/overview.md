@@ -59,4 +59,5 @@ The project and repository are agnostic. The infrastructure (host, GitHub accoun
 | [unison.md](unison.md) | Manifest and sync behavior |
 | [edge-cases.md](edge-cases.md) | Known pitfalls |
 | [migration.md](migration.md) | Moving off `repo.git` |
+| [release.md](release.md) | Channel, versioning, release process |
 | [verification-status.md](verification-status.md) | Tested, untested, follow-up |

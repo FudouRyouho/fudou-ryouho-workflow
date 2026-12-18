@@ -2,9 +2,37 @@
   "name": "fudou-ryouho-workflow",
   "version": "0.1.0",
   "description": "Personal workflow CLI: syncs a marker-delimited rules block into agent rule files.",
+  "author": "FudouRyouho",
+  "license": "MIT",
   "type": "module",
-  "bin": { "fudou-ryouho-workflow": "bin/fudou-ryouho-workflow.js" },
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test \"test/*.test.js\"" },
-  "license": "MIT"
+  "bin": {
+    "fudou-ryouho-workflow": "bin/fudou-ryouho-workflow.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "src",
+    "modules",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FudouRyouho/fudou-ryouho-workflow.git"
+  },
+  "homepage": "https://github.com/FudouRyouho/fudou-ryouho-workflow#readme",
+  "bugs": {
+    "url": "https://github.com/FudouRyouho/fudou-ryouho-workflow/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "agent-rules",
+    "sync",
+    "markdown"
+  ]
 }
