@@ -16,7 +16,7 @@ The CLI injects a rules block between two markers and never touches anything out
 <!-- /fudou-ryouho-workflow:sync-bare -->
 ```
 
-- Idempotent: running `sync` twice changes nothing the second time.
+- Idempotent: running `sync` twice changes nothing the second time. `install` followed by `uninstall` returns a file byte for byte, except that trailing blank lines at the end of the file are normalized when the block is appended.
 - Before a run changes existing files, one snapshot of them is written to `~/.fudou-ryouho-workflow/backups/<id>/` with a `manifest.json` (original path, sha256, size, CLI version). If the snapshot fails, nothing is written. The newest 10 snapshots are kept (`backupKeep` in `config.json`); directories without a manifest are left alone.
 - Malformed markers (orphan, duplicated, reversed) make the CLI refuse to write.
 - Rule templates contain placeholders. Your own values (host, GitHub user, Unison path, hub home directory) are asked at `install`, stored in `~/.fudou-ryouho-workflow/config.json` and never committed.
@@ -46,6 +46,7 @@ fudou-ryouho-workflow upgrade
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
+| `uninstall [--dry-run] [--purge] [--target claude\|--file <path>]...` | Removes only the rules block from the targets (the configured ones, or just the ones you name; no config needed then). Everything else in the files is left as it was, and the files are never deleted. Changed files are snapshotted first, so `restore --latest` undoes it. If any target has malformed markers nothing is written. `--purge` also deletes `config.json` and `backups/` from the data directory (nothing else, and the directory only if it ends up empty); the backups are gone with it. |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
 | `restore <id>\|--latest [--dry-run]` | Puts the files of a snapshot back at their original paths. It verifies every file against its checksum first and refuses the whole restore on any mismatch. Files that would change are snapshotted first, so a restore can be undone by restoring the "pre-restore" snapshot. Works without a config. Run `sync` afterwards if you want the current rules back. |
 | `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |

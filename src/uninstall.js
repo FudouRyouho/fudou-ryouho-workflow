@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { injectSection } from './markers.js';
+import { resolveTarget } from './targets.js';
+import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
+import { MODULE_IDS } from './sync.js';
+import { cliVersion as readCliVersion } from './version.js';
+
+/**
+ * Remove the managed block from every target. Everything is planned (and malformed markers refused)
+ * before the first write; changed files are snapshotted first so `restore` can undo it.
+ * Files are never deleted, even when they end up empty.
+ */
+export function uninstallAll({ targets, config, dir, home, dryRun, now = new Date(), cliVersion }) {
+  const keep = resolveKeep(config ?? {});
+  const plan = targets.map((target) => {
+    const file = resolveTarget(target, { home });
+    if (!fs.existsSync(file)) return { file, status: 'absent' };
+    const before = fs.readFileSync(file, 'utf8');
+    let after = before;
+    for (const id of MODULE_IDS) after = injectSection(after, id, '');
+    return { file, after, status: after === before ? 'unchanged' : 'removed' };
+  });
+
+  const changed = plan.filter((p) => p.status === 'removed');
+  if (!dryRun && changed.length) {
+    createSnapshot({ dir, files: [...new Set(changed.map((p) => p.file))], cliVersion: cliVersion ?? readCliVersion(), now });
+    for (const p of changed) fs.writeFileSync(p.file, p.after);
+    pruneSnapshots(dir, keep);
+  }
+  return plan.map(({ file, status }) => ({ file, status }));
+}
+
+/** Delete only what this CLI creates in the data directory, then the directory itself if it is empty. */
+export function purgeDataDir({ dir, dryRun }) {
+  const owned = ['config.json', 'backups'].map((name) => path.join(dir, name)).filter((p) => fs.existsSync(p));
+  const hadBackups = owned.some((p) => path.basename(p) === 'backups');
+  if (!dryRun) {
+    for (const p of owned) fs.rmSync(p, { recursive: true, force: true });
+    try { fs.rmdirSync(dir); owned.push(dir); } catch { /* not empty or already gone: leave it */ }
+  }
+  return { paths: owned, hadBackups };
+}

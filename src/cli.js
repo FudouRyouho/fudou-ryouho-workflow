@@ -8,6 +8,7 @@ import { syncAll } from './sync.js';
 import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
 import { PACKAGE_JSON } from './paths.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
+import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { cliVersion } from './version.js';
 
 const HELP = `Usage:
@@ -16,6 +17,7 @@ const HELP = `Usage:
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
+  fudou-ryouho-workflow uninstall [--dry-run] [--purge] [--target claude|--file <path>]...
   fudou-ryouho-workflow backup list
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync]      check only: new release, local Unison; --sync then syncs
@@ -25,12 +27,13 @@ Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 
 function parse(args, { positional = false } = {}) {
-  const opts = { targets: [], values: {}, dryRun: false, sync: false, latest: false, ids: [] };
+  const opts = { targets: [], values: {}, dryRun: false, sync: false, latest: false, purge: false, ids: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--sync') opts.sync = true;
     else if (a === '--latest') opts.latest = true;
+    else if (a === '--purge') opts.purge = true;
     else if (positional && !a.startsWith('--')) opts.ids.push(a);
     else if (a === '--target') opts.targets.push({ name: args[++i] });
     else if (a === '--file') opts.targets.push({ file: path.resolve(args[++i]) });
@@ -45,8 +48,10 @@ async function defaultAsk(question) {
   try { return (await rl.question(question)).trim(); } finally { rl.close(); }
 }
 
+const CHANGING = ['created', 'updated', 'removed', 'restored', 'recreated'];
+
 function report(log, results, dryRun) {
-  for (const r of results) log(`${dryRun && r.status !== 'unchanged' ? `would be ${r.status}` : r.status}: ${r.file}`);
+  for (const r of results) log(`${dryRun && CHANGING.includes(r.status) ? `would be ${r.status}` : r.status}: ${r.file}`);
 }
 
 export async function main(argv, io = {}) {
@@ -64,6 +69,19 @@ export async function main(argv, io = {}) {
       const config = loadConfig(dir);
       if (!config) { log('No config found. Run "install" first.'); return 1; }
       report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
+      return 0;
+    }
+    if (cmd === 'uninstall') {
+      const opts = parse(rest);
+      const config = loadConfig(dir);
+      const targets = opts.targets.length ? opts.targets : config?.targets;
+      if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
+      report(log, uninstallAll({ targets, config, dir, home, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
+      if (opts.purge) {
+        const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
+        for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
+        if (hadBackups && !opts.dryRun) log('Note: the backups are gone, including the snapshot of this run, so this cannot be undone with "restore".');
+      }
       return 0;
     }
     if (cmd === 'config' || cmd === 'target') {
