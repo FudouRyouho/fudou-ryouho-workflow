@@ -14,6 +14,15 @@ Real projects (`rainmeter-dashboard`, `study`, migrated to `F:\projects\`):
 - Unison with `odd/` (2 items, 0 failures).
 - `<name>` derivation by the compound rule.
 
+This repository (Case A, first run on a repository born with the current rules):
+
+- Setup from "inicia el workflow de sync-bare": hub directories, bare repository, private GitHub repository, `origin`, first "push local", manifest sync, then data sync (1 item, 0 failures), then the first "push remoto".
+
+CLI (Windows, Claude Code target, temporary HOME and data directory, copy of a real `CLAUDE.md`):
+
+- `install`, idempotent `sync`, config change with `--dry-run` and `sync`, backup before every write, content outside the markers byte-identical.
+- Automated tests: `npm test`.
+
 ## Not verified
 
 | Item | Why it matters |
@@ -24,6 +33,8 @@ Real projects (`rainmeter-dashboard`, `study`, migrated to `F:\projects\`):
 | `pre-receive` hook on the bare repository | Planned to reject pushes touching private paths; not built |
 | GitHub token scoped to one repository | The hub still holds a broad credential |
 | Reminder at session close | Specified, never exercised |
+| CLI install on a real `CLAUDE.md` | Only tested on a copy; a manually written copy of the block would duplicate |
+| CLI on Linux; Pi target | Out of the 0.1 scope |
 
 ## Follow-up
 
@@ -33,7 +44,3 @@ Real projects (`rainmeter-dashboard`, `study`, migrated to `F:\projects\`):
 - Build and test the `pre-receive` hook.
 - Replace the broad token with a repository-scoped credential.
 - Exercise Unison without `-batch` for item-by-item review.
-
-## This repository as a test
-
-Setting up the hub for this very project with "inicia el workflow de sync-bare" is the first test of the flow on a repository born with the current rules (Case A, name from the folder slug).
