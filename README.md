@@ -17,7 +17,7 @@ The CLI injects a rules block between two markers and never touches anything out
 ```
 
 - Idempotent: running `sync` twice changes nothing the second time.
-- A backup of the target is written to `~/.fudou-ryouho-workflow/backups/` before every change.
+- Before a run changes existing files, one snapshot of them is written to `~/.fudou-ryouho-workflow/backups/<id>/` with a `manifest.json` (original path, sha256, size, CLI version). If the snapshot fails, nothing is written. The newest 10 snapshots are kept (`backupKeep` in `config.json`); directories without a manifest are left alone.
 - Malformed markers (orphan, duplicated, reversed) make the CLI refuse to write.
 - Rule templates contain placeholders. Your own values (host, GitHub user, Unison path, hub home directory) are asked at `install`, stored in `~/.fudou-ryouho-workflow/config.json` and never committed.
 

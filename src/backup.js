@@ -1,0 +1,60 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const MANIFEST = 'manifest.json';
+export const DEFAULT_KEEP = 10;
+
+const backupsRoot = (dir) => path.join(dir, 'backups');
+
+export function resolveKeep(config) {
+  const keep = config.backupKeep ?? DEFAULT_KEEP;
+  if (!Number.isInteger(keep) || keep < 1) throw new Error('Invalid "backupKeep": it must be an integer >= 1.');
+  return keep;
+}
+
+/** Copy every file into one new snapshot directory and record a manifest. Throws before returning if anything fails. */
+export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
+  const root = backupsRoot(dir);
+  fs.mkdirSync(root, { recursive: true });
+  const base = now.toISOString().replace(/[:.]/g, '-');
+  let id = base;
+  for (let n = 1; ; id = `${base}-${String(++n).padStart(3, '0')}`) {
+    try { fs.mkdirSync(path.join(root, id)); break; } catch (err) { if (err.code !== 'EEXIST') throw err; }
+  }
+  const snapshot = path.join(root, id);
+  try {
+    const entries = files.map((file, i) => {
+      const content = fs.readFileSync(file);
+      const backup = `${i + 1}-${path.basename(file)}.bak`;
+      fs.writeFileSync(path.join(snapshot, backup), content);
+      return { original: path.resolve(file), backup, sha256: crypto.createHash('sha256').update(content).digest('hex'), size: content.length };
+    });
+    const manifest = { version: 1, createdAt: now.toISOString(), cliVersion, files: entries };
+    fs.writeFileSync(path.join(snapshot, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+    return { id, manifest };
+  } catch (err) {
+    fs.rmSync(snapshot, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+/** Newest first. Directories without a valid manifest (legacy layout) are ignored. */
+export function listSnapshots(dir) {
+  const root = backupsRoot(dir);
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) return [];
+  const snaps = [];
+  for (const id of fs.readdirSync(root)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(root, id, MANIFEST), 'utf8'));
+      if (manifest.version === 1 && Array.isArray(manifest.files)) snaps.push({ id, manifest });
+    } catch { /* not one of ours */ }
+  }
+  return snaps.sort((a, b) => (a.id < b.id ? 1 : -1));
+}
+
+export function pruneSnapshots(dir, keep) {
+  const removed = listSnapshots(dir).slice(keep).map((s) => s.id);
+  for (const id of removed) fs.rmSync(path.join(backupsRoot(dir), id), { recursive: true, force: true });
+  return removed;
+}
