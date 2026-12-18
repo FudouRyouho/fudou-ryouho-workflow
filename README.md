@@ -37,12 +37,14 @@ From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` in
 fudou-ryouho-workflow install --target claude
 fudou-ryouho-workflow sync --dry-run
 fudou-ryouho-workflow sync
+fudou-ryouho-workflow upgrade
 ```
 
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
+| `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |
 
 In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1` or let `install` ask for the values; `install` refuses non-POSIX hub paths.
 

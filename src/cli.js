@@ -1,22 +1,27 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline/promises';
 import { dataDir, loadConfig, saveConfig } from './config.js';
 import { syncAll } from './sync.js';
+import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
+import { PACKAGE_JSON } from './paths.js';
 
 const HELP = `Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
   fudou-ryouho-workflow sync [--dry-run]
+  fudou-ryouho-workflow upgrade [--sync]      check only: new release, local Unison; --sync then syncs
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 
 function parse(args) {
-  const opts = { targets: [], values: {}, dryRun: false };
+  const opts = { targets: [], values: {}, dryRun: false, sync: false };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--sync') opts.sync = true;
     else if (a === '--target') opts.targets.push({ name: args[++i] });
     else if (a === '--file') opts.targets.push({ file: args[++i] });
     else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = args[++i];
@@ -49,6 +54,17 @@ export async function main(argv, io = {}) {
       const config = loadConfig(dir);
       if (!config) { log('No config found. Run "install" first.'); return 1; }
       report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
+      return 0;
+    }
+    if (cmd === 'upgrade') {
+      const opts = parse(rest);
+      const config = loadConfig(dir);
+      if (opts.sync && !config) { log('No config found. Run "install" first.'); return 1; }
+      const pkg = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8'));
+      const slug = repoSlug(pkg);
+      await checkCli({ current: io.version ?? pkg.version, slug, fetchLatest: io.fetchLatest ?? defaultFetchLatest(slug), log });
+      checkUnison({ run: io.run ?? defaultRun, unisonRemote: config?.values?.unisonRemote, log });
+      if (opts.sync) report(log, syncAll({ config, dir, home, env, platform, dryRun: false }), false);
       return 0;
     }
     if (cmd === 'install') {

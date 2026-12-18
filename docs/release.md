@@ -26,13 +26,16 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 ## Self-update
 
-Not built yet (T9). The plan is to compare the installed version with the latest GitHub release and report, never to update silently.
+`upgrade` compares the installed version with the latest GitHub release (public API, no credentials) and prints the exact `npm install -g github:...#vX.Y.Z` command. It never installs by itself. It also checks the local Unison version against the version in the configured `unisonRemote` path (Unison must match on every machine), without contacting the hub. `upgrade --sync` runs `sync` after the check.
 
 ## Verified
 
 - `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (14 files, 7.9 kB).
 - Installing the packed tarball into a temporary prefix creates the `fudou-ryouho-workflow` command, and `install` works from it.
 
+- Installing from the `github:` specifier (v0.1.0, temporary prefix).
+- `upgrade` against the real GitHub API reports v0.1.0 as latest.
+
 ## Not verified
 
-- Installing from the `github:` specifier: it needs the first tag to exist.
+- The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): it needs a second release.
