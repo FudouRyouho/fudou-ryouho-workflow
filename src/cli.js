@@ -9,9 +9,12 @@ import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from 
 import { PACKAGE_JSON } from './paths.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
+import { runMenu } from './tui.js';
 import { cliVersion } from './version.js';
 
-const HELP = `Usage:
+const HELP = `Run with no arguments in a terminal to open the interactive menu.
+
+Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
   fudou-ryouho-workflow sync [--dry-run]
@@ -64,6 +67,16 @@ export async function main(argv, io = {}) {
   const [cmd, ...rest] = argv;
 
   try {
+    const interactive = io.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
+    if (!cmd && interactive) {
+      const ui = io.ui ?? await (await import('./ui-clack.js')).createClackUi();
+      const run = async (args) => {
+        const lines = [];
+        const code = await main(args, { ...io, interactive: false, ui: undefined, log: (m) => lines.push(m) });
+        return { code, text: lines.join('\n') };
+      };
+      return await runMenu({ ui, run, dir, home });
+    }
     if (cmd === 'sync') {
       const { dryRun } = parse(rest);
       const config = loadConfig(dir);

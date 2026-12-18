@@ -1,0 +1,210 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/cli.js';
+import { listSnapshots } from '../src/backup.js';
+
+const vals = ['--host', 'u@h', '--gh-user', 'gh', '--unison-remote', '/x/unison', '--hub-home', '/home/hubuser'];
+
+/** A scripted stand-in for the terminal: each prompt consumes the next answer; null means the user cancelled. */
+function fakeUi(answers) {
+  const queue = [...answers];
+  const seen = [];
+  const next = (kind, opts) => {
+    seen.push({ kind, message: opts?.message, options: opts?.options?.map((o) => o.value) });
+    if (!queue.length) throw new Error(`unexpected prompt: ${kind} "${opts?.message}"`);
+    return queue.shift();
+  };
+  const shown = [];
+  return {
+    seen, shown, left: () => queue.length,
+    intro: (t) => seen.push({ kind: 'intro', message: t }),
+    outro: (t) => seen.push({ kind: 'outro', message: t }),
+    select: async (o) => next('select', o),
+    confirm: async (o) => next('confirm', o),
+    text: async (o) => next('text', o),
+    show: (title, text, isError) => shown.push({ title, text, isError: Boolean(isError) }),
+  };
+}
+
+function sandbox() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-tui-'));
+  const data = path.join(root, 'data');
+  const env = { FUDOU_RYOUHO_WORKFLOW_HOME: data };
+  const out = [];
+  const run = (args, io = {}) => main(args, {
+    env, home: root, platform: 'linux', log: (m) => out.push(m), version: '0.1.0',
+    fetchLatest: async () => 'v0.1.0', run: () => 'unison version 2.54.0\n', ...io,
+  });
+  const menu = (answers, io = {}) => { const ui = fakeUi(answers); return run([], { interactive: true, ui, ...io }).then((code) => ({ code, ui })); };
+  const mk = (rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+  const texts = (ui) => ui.shown.map((s) => s.text).join('\n');
+  return { root, data, out, run, menu, mk, texts, rm: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+test('without a terminal, no arguments still prints the help and exits 1', async () => {
+  const s = sandbox();
+  try {
+    assert.equal(await s.run([], { interactive: false, ui: fakeUi([]) }), 1);
+    assert.ok(s.out.some((l) => /Usage/.test(l)));
+  } finally { s.rm(); }
+});
+
+test('with a terminal, the menu opens and Exit ends it with code 0', async () => {
+  const s = sandbox();
+  try {
+    const { code, ui } = await s.menu(['exit']);
+    assert.equal(code, 0);
+    assert.equal(ui.seen[0].kind, 'intro');
+    const menuPrompt = ui.seen.find((p) => p.kind === 'select');
+    assert.deepEqual(menuPrompt.options, ['install', 'sync', 'upgrade', 'backups', 'config', 'uninstall', 'exit']);
+    assert.ok(ui.seen.some((p) => p.kind === 'outro'));
+  } finally { s.rm(); }
+});
+
+test('cancelling the main menu exits cleanly', async () => {
+  const s = sandbox();
+  try {
+    const { code } = await s.menu([null]);
+    assert.equal(code, 0);
+  } finally { s.rm(); }
+});
+
+test('install from the menu writes the config and the block (first time: it asks for the target)', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    const { code, ui } = await s.menu(['install', 'u@h', 'gh', '/x/unison', '/home/hubuser', 'file', f, 'exit']);
+    assert.equal(code, 0);
+    const cfg = JSON.parse(fs.readFileSync(path.join(s.data, 'config.json'), 'utf8'));
+    assert.deepEqual(cfg.values, { host: 'u@h', ghUser: 'gh', unisonRemote: '/x/unison', hubHome: '/home/hubuser' });
+    assert.ok(fs.readFileSync(f, 'utf8').includes('fudou-ryouho-workflow:sync-bare'));
+    assert.ok(ui.shown.some((x) => !x.isError && /updated:/.test(x.text)));
+  } finally { s.rm(); }
+});
+
+test('install from the menu shows validation errors and writes nothing', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    const { ui } = await s.menu(['install', 'u@h', 'gh', 'C:/Program Files/Git/x', '/home/hubuser', 'file', f, 'exit']);
+    assert.ok(ui.shown.some((x) => x.isError && /POSIX/.test(x.text)));
+    assert.ok(!fs.existsSync(path.join(s.data, 'config.json')));
+    assert.equal(fs.readFileSync(f, 'utf8'), '# mine\n');
+  } finally { s.rm(); }
+});
+
+test('sync: preview changes nothing, apply writes', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    fs.writeFileSync(f, '# mine\n');
+    let r = await s.menu(['sync', 'preview', 'exit']);
+    assert.equal(fs.readFileSync(f, 'utf8'), '# mine\n');
+    assert.ok(/would be updated/.test(s.texts(r.ui)));
+    r = await s.menu(['sync', 'apply', 'exit']);
+    assert.ok(fs.readFileSync(f, 'utf8').includes('fudou-ryouho-workflow:sync-bare'));
+  } finally { s.rm(); }
+});
+
+test('upgrade check from the menu shows the result', async () => {
+  const s = sandbox();
+  try {
+    const { ui } = await s.menu(['upgrade', 'check', 'exit'], { fetchLatest: async () => 'v0.2.0' });
+    assert.ok(/update available: 0\.2\.0/.test(s.texts(ui)));
+  } finally { s.rm(); }
+});
+
+test('restore from the menu: preview, then confirm applies; declining leaves the file alone', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    const withBlock = fs.readFileSync(f, 'utf8');
+    await s.run(['config', 'set', 'host', 'n@h']);
+    await s.run(['sync']);
+    const newest = fs.readFileSync(f, 'utf8');
+    const id = listSnapshots(s.data)[0].id;
+    let r = await s.menu(['backups', 'restore', id, false, 'exit']);
+    assert.equal(fs.readFileSync(f, 'utf8'), newest);
+    assert.ok(/would be restored/.test(s.texts(r.ui)));
+    r = await s.menu(['backups', 'restore', id, true, 'exit']);
+    assert.equal(fs.readFileSync(f, 'utf8'), withBlock);
+    assert.ok(/restored:/.test(s.texts(r.ui)));
+  } finally { s.rm(); }
+});
+
+test('backups list from the menu, and a friendly message when there are none', async () => {
+  const s = sandbox();
+  try {
+    let r = await s.menu(['backups', 'list', 'exit']);
+    assert.ok(/No backups/.test(s.texts(r.ui)));
+    r = await s.menu(['backups', 'restore', 'exit']);
+    assert.ok(/No backups/.test(s.texts(r.ui)));
+  } finally { s.rm(); }
+});
+
+test('configuration from the menu: show, set (valid and invalid) and targets', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    let r = await s.menu(['config', 'show', 'exit']);
+    assert.ok(/"host": "u@h"/.test(s.texts(r.ui)));
+    r = await s.menu(['config', 'set', 'host', 'n@h', 'exit']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(s.data, 'config.json'), 'utf8')).values.host, 'n@h');
+    r = await s.menu(['config', 'set', 'backupKeep', '0', 'exit']);
+    assert.ok(r.ui.shown.some((x) => x.isError && /backupKeep/.test(x.text)));
+    r = await s.menu(['config', 'targets', 'list', 'exit']);
+    assert.ok(s.texts(r.ui).includes(path.resolve(f)));
+    const g = path.join(s.root, 'g.md');
+    r = await s.menu(['config', 'targets', 'add', 'file', g, 'exit']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(s.data, 'config.json'), 'utf8')).targets.length, 2);
+    r = await s.menu(['config', 'targets', 'remove', path.resolve(g), 'exit']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(s.data, 'config.json'), 'utf8')).targets.length, 1);
+  } finally { s.rm(); }
+});
+
+test('uninstall from the menu: needs confirmation, purge defaults to no', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    let r = await s.menu(['uninstall', false, 'exit']);
+    assert.ok(fs.readFileSync(f, 'utf8').includes('fudou-ryouho-workflow'), 'declined: untouched');
+    r = await s.menu(['uninstall', true, false, 'exit']);
+    assert.equal(fs.readFileSync(f, 'utf8'), '# mine\n');
+    assert.ok(fs.existsSync(path.join(s.data, 'config.json')), 'no purge');
+    const purgePrompt = r.ui.seen.filter((p) => p.kind === 'confirm').at(-1);
+    assert.match(purgePrompt.message, /cannot be undone/i);
+    await s.run(['sync']);
+    r = await s.menu(['uninstall', true, true, 'exit']);
+    assert.ok(!fs.existsSync(path.join(s.data, 'config.json')), 'purged');
+  } finally { s.rm(); }
+});
+
+test('cancelling inside an action returns to the menu without writing', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    const before = fs.readFileSync(f, 'utf8');
+    const { code, ui } = await s.menu(['sync', null, 'uninstall', null, 'config', null, 'backups', null, 'upgrade', null, 'install', null, 'exit']);
+    assert.equal(code, 0);
+    assert.equal(ui.left(), 0, 'every scripted answer consumed, menu came back each time');
+    assert.equal(fs.readFileSync(f, 'utf8'), before);
+  } finally { s.rm(); }
+});
+
+test('actions that need a config explain how to get one instead of crashing', async () => {
+  const s = sandbox();
+  try {
+    const { code, ui } = await s.menu(['sync', 'apply', 'config', 'show', 'exit']);
+    assert.equal(code, 0);
+    assert.ok(ui.shown.filter((x) => x.isError).every((x) => /install/.test(x.text)));
+    assert.ok(ui.shown.filter((x) => x.isError).length >= 2);
+  } finally { s.rm(); }
+});

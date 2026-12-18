@@ -9,7 +9,7 @@
     "fudou-ryouho-workflow": "bin/fudou-ryouho-workflow.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.12"
   },
   "files": [
     "bin",
@@ -34,5 +34,8 @@
     "agent-rules",
     "sync",
     "markdown"
-  ]
+  ],
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  }
 }

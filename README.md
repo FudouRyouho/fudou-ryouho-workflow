@@ -31,6 +31,18 @@ npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.1.0
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
 
+## Interactive menu
+
+Run the command with no arguments in a terminal:
+
+```sh
+fudou-ryouho-workflow
+```
+
+It offers Install / reconfigure, Sync (preview or apply), Check for updates, Backups and restore, Configuration, Uninstall and Exit. The menu only asks questions and then runs the same commands listed below, so it behaves exactly like the command line. Destructive steps (restore, uninstall, purge) show a preview and ask for confirmation, with "No" as the default. Esc or Ctrl+C goes back.
+
+The menu needs a real terminal. Where there is none (a pipe, a script, some Git Bash windows) the command prints the help text instead, as it always did; use the commands or another terminal.
+
 ## Usage
 
 ```sh
@@ -55,7 +67,7 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
-Tests: `npm test` (Node 20+, no dependencies).
+Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
 
 ## Documentation
 

@@ -1,0 +1,143 @@
+import { loadConfig, SETTING_KEYS, validateSetting } from './config.js';
+import { listSnapshots } from './backup.js';
+import { resolveTarget } from './targets.js';
+
+/**
+ * The menu is a thin layer: it only turns the user's answers into the arguments of the existing
+ * commands and runs them through `run`, so it cannot behave differently from the command line.
+ * `ui` is injected (clack in real use, a script in tests). A cancelled prompt (null) goes back one level.
+ */
+export async function runMenu({ ui, run, dir, home }) {
+  const asked = (title, result, okTitle) => ui.show(result.code === 0 ? okTitle ?? title : title, result.text || '(nothing to report)', result.code !== 0);
+  const exec = async (title, argv) => asked(title, await run(argv));
+  const checked = (key) => (v) => { try { validateSetting(key, v); } catch (err) { return err.message; } };
+  const config = () => { try { return loadConfig(dir); } catch { return null; } };
+
+  const pickTarget = async () => {
+    const kind = await ui.select({ message: 'Which file?', options: [
+      { value: 'claude', label: 'Claude Code', hint: '~/.claude/CLAUDE.md' },
+      { value: 'file', label: 'Another file…' },
+    ] });
+    if (kind === null) return null;
+    if (kind === 'claude') return ['claude'];
+    const file = await ui.text({ message: 'Path of the Markdown file' });
+    return file ? ['--file', file] : null;
+  };
+
+  const install = async () => {
+    const current = config();
+    const answers = {};
+    for (const [flag, key, label] of [
+      ['--host', 'host', 'Hub SSH address (user@host)'],
+      ['--gh-user', 'ghUser', 'GitHub user'],
+      ['--unison-remote', 'unisonRemote', 'Path of the Unison binary on the hub'],
+      ['--hub-home', 'hubHome', 'Home directory on the hub'],
+    ]) {
+      const value = await ui.text({ message: label, initialValue: current?.values?.[key], validate: key === 'unisonRemote' || key === 'hubHome' ? checked(key) : undefined });
+      if (value === null) return;
+      answers[flag] = value.trim();
+    }
+    if (Object.values(answers).some((v) => !v)) { ui.show('Install', 'Every value is required.', true); return; }
+    let targetArgs = [];
+    if (!current?.targets?.length) {
+      const picked = await pickTarget();
+      if (!picked) return;
+      targetArgs = picked[0] === 'claude' ? ['--target', 'claude'] : picked;
+    }
+    await exec('Install', ['install', ...Object.entries(answers).flat(), ...targetArgs]);
+  };
+
+  const sync = async () => {
+    const mode = await ui.select({ message: 'Sync', options: [
+      { value: 'preview', label: 'Preview', hint: 'show what would change, write nothing' },
+      { value: 'apply', label: 'Apply', hint: 'a backup is taken first' },
+    ] });
+    if (mode) await exec('Sync', mode === 'preview' ? ['sync', '--dry-run'] : ['sync']);
+  };
+
+  const upgrade = async () => {
+    const mode = await ui.select({ message: 'Upgrade', options: [
+      { value: 'check', label: 'Check only', hint: 'new release? matching Unison?' },
+      { value: 'check_sync', label: 'Check, then sync' },
+    ] });
+    if (mode) await exec('Upgrade', mode === 'check' ? ['upgrade'] : ['upgrade', '--sync']);
+  };
+
+  const backups = async () => {
+    const action = await ui.select({ message: 'Backups', options: [
+      { value: 'list', label: 'List snapshots' },
+      { value: 'restore', label: 'Restore a snapshot' },
+    ] });
+    if (action === 'list') return exec('Backups', ['backup', 'list']);
+    if (action !== 'restore') return undefined;
+    const snaps = listSnapshots(dir);
+    if (!snaps.length) { ui.show('Backups', 'No backups.', false); return undefined; }
+    const id = await ui.select({ message: 'Which snapshot?', options: snaps.map((s) => ({ value: s.id, label: s.id, hint: `${s.manifest.files.length} file(s)` })) });
+    if (!id) return undefined;
+    const preview = await run(['restore', id, '--dry-run']);
+    asked('Restore preview', preview);
+    if (preview.code !== 0) return undefined;
+    if (await ui.confirm({ message: 'Apply this restore? (the current files are snapshotted first)', initialValue: false })) await exec('Restore', ['restore', id]);
+    return undefined;
+  };
+
+  const targets = async () => {
+    const action = await ui.select({ message: 'Targets', options: [
+      { value: 'list', label: 'List' }, { value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove' },
+    ] });
+    if (action === 'list') return exec('Targets', ['target', 'list']);
+    if (action === 'add') {
+      const picked = await pickTarget();
+      return picked ? exec('Targets', ['target', 'add', ...picked]) : undefined;
+    }
+    if (action === 'remove') {
+      const current = config();
+      if (!current) return exec('Targets', ['target', 'list']);
+      const file = await ui.select({ message: 'Remove which target?', options: current.targets.map((t) => ({ value: resolveTarget(t, { home }), label: resolveTarget(t, { home }) })) });
+      return file ? exec('Targets', ['target', 'remove', '--file', file]) : undefined;
+    }
+    return undefined;
+  };
+
+  const configuration = async () => {
+    const action = await ui.select({ message: 'Configuration', options: [
+      { value: 'show', label: 'Show' }, { value: 'set', label: 'Change a value' }, { value: 'targets', label: 'Targets' },
+    ] });
+    if (action === 'show') return exec('Configuration', ['config', 'show']);
+    if (action === 'targets') return targets();
+    if (action !== 'set') return undefined;
+    const key = await ui.select({ message: 'Which value?', options: SETTING_KEYS.map((k) => ({ value: k, label: k })) });
+    if (!key) return undefined;
+    const current = config();
+    const value = await ui.text({ message: `New value for ${key}`, initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : current?.values?.[key] ?? ''), validate: checked(key) });
+    return value === null ? undefined : exec('Configuration', ['config', 'set', key, value]);
+  };
+
+  const uninstall = async () => {
+    const preview = await run(['uninstall', '--dry-run']);
+    asked('Uninstall preview', preview);
+    if (preview.code !== 0) return;
+    if (!(await ui.confirm({ message: 'Remove the rules block from these files? (a backup is taken first)', initialValue: false }))) return;
+    const purge = await ui.confirm({ message: 'Also delete the saved config and all backups? This cannot be undone.', initialValue: false });
+    if (purge === null) return;
+    await exec('Uninstall', purge ? ['uninstall', '--purge'] : ['uninstall']);
+  };
+
+  const actions = { install, sync, upgrade, backups, config: configuration, uninstall };
+  ui.intro('fudou-ryouho-workflow');
+  for (;;) {
+    const choice = await ui.select({ message: 'What do you want to do?', options: [
+      { value: 'install', label: 'Install / reconfigure' },
+      { value: 'sync', label: 'Sync the rules' },
+      { value: 'upgrade', label: 'Check for updates' },
+      { value: 'backups', label: 'Backups and restore' },
+      { value: 'config', label: 'Configuration' },
+      { value: 'uninstall', label: 'Uninstall' },
+      { value: 'exit', label: 'Exit' },
+    ] });
+    if (choice === null || choice === 'exit') break;
+    try { await actions[choice](); } catch (err) { ui.show(choice, `Error: ${err.message}`, true); }
+  }
+  ui.outro('Bye');
+  return 0;
+}
