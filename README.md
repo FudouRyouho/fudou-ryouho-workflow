@@ -26,7 +26,7 @@ The CLI injects a rules block between two markers and never touches anything out
 Once a release exists (see [docs/release.md](docs/release.md)):
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.1.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
 ```
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.

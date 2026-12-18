@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Install a specific version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.1.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
 ```
 
 ## Versioning
