@@ -90,3 +90,13 @@ test('unknown command exits 1 and prints help', async () => {
     assert.ok(s.out.some((l) => /Usage/.test(l)));
   } finally { s.rm(); }
 });
+
+test('install rejects hub paths that are not POSIX-absolute (Git Bash path mangling)', async () => {
+  const s = sandbox();
+  try {
+    const bad = ['--host', 'u@h', '--gh-user', 'gh', '--unison-remote', '/x/unison', '--hub-home', 'C:/Program Files/Git/home/hub'];
+    assert.equal(await s.run(['install', '--target', 'claude', ...bad]), 1);
+    assert.ok(s.out.some((l) => /MSYS_NO_PATHCONV/.test(l) && /hubHome/.test(l)));
+    assert.ok(!fs.existsSync(path.join(s.env.FUDOU_RYOUHO_WORKFLOW_HOME, 'config.json')));
+  } finally { s.rm(); }
+});

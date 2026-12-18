@@ -44,6 +44,8 @@ fudou-ryouho-workflow sync
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 
+In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1` or let `install` ask for the values; `install` refuses non-POSIX hub paths.
+
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 20+, no dependencies).

@@ -58,6 +58,12 @@ export async function main(argv, io = {}) {
       for (const [flag, key] of Object.entries(FLAG_TO_KEY)) {
         if (!values[key]) values[key] = await ask(`${flag.slice(2)}: `);
       }
+      for (const key of ['unisonRemote', 'hubHome']) {
+        if (!/^(\/|~)/.test(values[key])) {
+          log(`Error: "${key}" must be an absolute POSIX path on the hub, got "${values[key]}". In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 or answer the prompt instead of passing the flag.`);
+          return 1;
+        }
+      }
       let targets = opts.targets.length ? opts.targets : previous?.targets ?? [];
       if (!targets.length) {
         const answer = await ask('Targets (comma separated: claude, or a file path): ');
