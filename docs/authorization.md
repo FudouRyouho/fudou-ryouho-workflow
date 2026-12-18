@@ -1,0 +1,26 @@
+# Authorization
+
+## The trigger phrase is the authorization
+
+Each operation runs only on its exact trigger phrase. The phrase is the explicit authorization, with two limits:
+
+- **Scope**: it covers `<host>` and that one operation, nothing else.
+- **Lifetime**: it does not carry over to the next turn. A later operation needs its own phrase.
+
+The agent never infers a trigger from context. "It looks like you want to push" is not a trigger.
+
+## Why
+
+Remote operations are hard to undo and outward-facing. Permission to develop locally is not permission to touch the hub or GitHub. A fixed phrase is cheap for the owner to type and impossible to confuse with conversation.
+
+## The one exception: setup
+
+"inicia el workflow de sync-bare" does not run anything on its own. It makes the agent present a complete plan with the external-effect steps marked, then stop. Approving that plan authorizes the whole plan, including the initial manifest sync. It does not authorize a publication to GitHub: the first "push remoto" is always a separate order.
+
+## No ambient access
+
+The agent never discovers or reuses SSH agents, ControlMaster sockets or other already-open channels. An open channel is not permission. The connection is made only because a trigger asked for it.
+
+## Session close
+
+At session close the agent lists what is pending (uncommitted changes, "push local", Unison sync), asks, and never runs any of it. This reminder is specified but not yet exercised; see [verification-status.md](verification-status.md).

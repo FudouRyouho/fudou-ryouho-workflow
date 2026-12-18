@@ -1,0 +1,11 @@
+/odd/
+node_modules/
+/.unison-paths
+
+# Legacy manual-copy templates with the owner's real values; superseded by modules/
+/AGENTS.example.md
+/windows.example.md
+/linux.example.md
+/.atl/
+/.codegraph/
+/.engram/

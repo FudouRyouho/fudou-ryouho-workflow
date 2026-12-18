@@ -1,0 +1,26 @@
+# Unison
+
+## The manifest
+
+`.unison-paths` is a manifest, not a native Unison profile. It lists the allowed paths, one literal path per line, and the sync command turns each line into a `-path`.
+
+## Behavior and why the rules exist
+
+- **Literal paths only.** A glob such as `design/*` matches nothing and fails silently. List `design`.
+- **The manifest travels too** (`-path .unison-paths`), so every machine sees the same list.
+- **Binaries and generated content are ignored** (`*.exe`, `node_modules`, `*.sqlite*`), plus project-specific patterns. They are large, machine-specific or rebuildable.
+- **No `-prefer`.** In `-batch` mode a conflict (both sides changed) is skipped and nothing is overwritten. The agent reports it and the owner resolves it by hand. Auto-picking a winner would destroy work silently.
+- **Deletions propagate.** Unison aborts when a sync would empty a whole listed directory (`confirmbigdel`). That check stays on.
+- **Same Unison version everywhere** (2.54.0 here); mixed versions are incompatible.
+- **Dedicated replica** (`~/projects/<name>/sync`), never the bare repository or a deploy clone. A bare repository holds objects, not files.
+- **Tracked and listed is a conflict of authority.** A file that Git tracks and the manifest lists has two sources of truth. Untrack it (`git rm --cached`), add it to `.gitignore`; history keeps it.
+- **Item-by-item review** is possible by running without `-batch`. This interactive mode has not been exercised.
+
+## State is tied to the local path
+
+Unison associates its archive with the local root path. Moving the project folder makes the next sync rescan everything. It is slow but correct; it is not data loss.
+
+## Platforms
+
+- **Windows**: Git Bash rewrites the remote binary path unless `MSYS_NO_PATHCONV=1` is set, and the connection fails. The variable is set only on the Unison command because it breaks `git clone` into local paths. The local root must be a Windows path (`cygpath -m`). With `core.autocrlf=false`, files travel byte for byte.
+- **Linux**: not verified on a real machine. Open questions: Unison install, case-sensitive names, executable bits and symlinks between NTFS and ext4, line endings.
