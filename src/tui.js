@@ -1,6 +1,18 @@
-import { loadConfig, SETTING_KEYS, validateSetting } from './config.js';
+import { loadConfig, SETTING_KEYS } from './config.js';
 import { listSnapshots } from './backup.js';
 import { resolveTarget } from './targets.js';
+
+// What each field looks like, shown inside the empty field. Paths on the hub are Linux paths.
+const EXAMPLES = { host: 'user@host', ghUser: 'your-github-user', unisonRemote: '/home/user/.local/bin/unison', hubHome: '/home/user', backupKeep: '10' };
+const HUB_PATHS = ['unisonRemote', 'hubHome'];
+
+/** Short, plain validation messages for the menu (the command line keeps its own, flag-oriented ones). */
+const friendly = (key) => (value) => {
+  const v = (value ?? '').trim();
+  if (HUB_PATHS.includes(key)) return /^(\/|~)/.test(v) ? undefined : `Use the path on the hub (Linux), starting with "/". Example: ${EXAMPLES[key]}`;
+  if (key === 'backupKeep') return /^[1-9]\d*$/.test(v) ? undefined : 'Enter a whole number, 1 or more.';
+  return v ? undefined : 'Required.';
+};
 
 /**
  * The menu is a thin layer: it only turns the user's answers into the arguments of the existing
@@ -10,7 +22,6 @@ import { resolveTarget } from './targets.js';
 export async function runMenu({ ui, run, dir, home }) {
   const asked = (title, result, okTitle) => ui.show(result.code === 0 ? okTitle ?? title : title, result.text || '(nothing to report)', result.code !== 0);
   const exec = async (title, argv) => asked(title, await run(argv));
-  const checked = (key) => (v) => { try { validateSetting(key, v); } catch (err) { return err.message; } };
   const config = () => { try { return loadConfig(dir); } catch { return null; } };
 
   const pickTarget = async () => {
@@ -33,7 +44,7 @@ export async function runMenu({ ui, run, dir, home }) {
       ['--unison-remote', 'unisonRemote', 'Path of the Unison binary on the hub'],
       ['--hub-home', 'hubHome', 'Home directory on the hub'],
     ]) {
-      const value = await ui.text({ message: label, initialValue: current?.values?.[key], validate: key === 'unisonRemote' || key === 'hubHome' ? checked(key) : undefined });
+      const value = await ui.text({ message: label, placeholder: EXAMPLES[key], initialValue: current?.values?.[key], validate: friendly(key) });
       if (value === null) return;
       answers[flag] = value.trim();
     }
@@ -109,7 +120,7 @@ export async function runMenu({ ui, run, dir, home }) {
     const key = await ui.select({ message: 'Which value?', options: SETTING_KEYS.map((k) => ({ value: k, label: k })) });
     if (!key) return undefined;
     const current = config();
-    const value = await ui.text({ message: `New value for ${key}`, initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : current?.values?.[key] ?? ''), validate: checked(key) });
+    const value = await ui.text({ message: `New value for ${key}`, placeholder: EXAMPLES[key], initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : current?.values?.[key] ?? ''), validate: friendly(key) });
     return value === null ? undefined : exec('Configuration', ['config', 'set', key, value]);
   };
 

@@ -13,7 +13,7 @@ function fakeUi(answers) {
   const queue = [...answers];
   const seen = [];
   const next = (kind, opts) => {
-    seen.push({ kind, message: opts?.message, options: opts?.options?.map((o) => o.value) });
+    seen.push({ kind, message: opts?.message, options: opts?.options?.map((o) => o.value), placeholder: opts?.placeholder, validate: opts?.validate });
     if (!queue.length) throw new Error(`unexpected prompt: ${kind} "${opts?.message}"`);
     return queue.shift();
   };
@@ -206,5 +206,47 @@ test('actions that need a config explain how to get one instead of crashing', as
     assert.equal(code, 0);
     assert.ok(ui.shown.filter((x) => x.isError).every((x) => /install/.test(x.text)));
     assert.ok(ui.shown.filter((x) => x.isError).length >= 2);
+  } finally { s.rm(); }
+});
+
+test('the install prompts guide the user: examples inside the field and clear, short validation messages', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    const { ui } = await s.menu(['install', 'u@h', 'gh', '/x/unison', '/home/hubuser', 'file', f, 'exit']);
+    const texts = ui.seen.filter((p) => p.kind === 'text');
+    const by = (re) => texts.find((p) => re.test(p.message));
+    const unison = by(/Unison/);
+    const hubHome = by(/Home directory/);
+    const host = by(/SSH address/);
+    assert.ok(unison.placeholder && unison.placeholder.startsWith('/'));
+    assert.ok(hubHome.placeholder && hubHome.placeholder.startsWith('/'));
+    assert.ok(host.placeholder.includes('@'));
+    for (const prompt of [unison, hubHome]) {
+      assert.equal(prompt.validate('/home/user/x'), undefined);
+      assert.equal(prompt.validate('~/x'), undefined);
+      for (const bad of ['test/repos', 'C:/Program Files/Git/x', '', '   ']) {
+        const msg = prompt.validate(bad);
+        assert.match(msg, /starting with "\/"/);
+        assert.match(msg, /Example: \//);
+        assert.doesNotMatch(msg, /Git Bash|MSYS|flag/i, 'no command-line jargon inside the menu');
+      }
+    }
+    assert.match(host.validate(''), /Required/);
+    assert.equal(host.validate('u@h'), undefined);
+  } finally { s.rm(); }
+});
+
+test('the config "change a value" prompt uses the same friendly validation', async () => {
+  const s = sandbox();
+  try {
+    const f = s.mk('R.md', '# mine\n');
+    await s.run(['install', '--file', f, ...vals]);
+    const { ui } = await s.menu(['config', 'set', 'hubHome', '/home/other', 'config', 'set', 'backupKeep', '5', 'exit']);
+    const prompts = ui.seen.filter((p) => p.kind === 'text');
+    assert.match(prompts[0].validate('relative'), /starting with "\/"/);
+    assert.doesNotMatch(prompts[0].validate('relative'), /Git Bash|MSYS|flag/i);
+    assert.equal(prompts[1].validate('0'), 'Enter a whole number, 1 or more.');
+    assert.equal(prompts[1].validate('5'), undefined);
   } finally { s.rm(); }
 });
