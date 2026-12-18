@@ -1,0 +1,52 @@
+# fudou-ryouho-workflow
+
+A small CLI that keeps one block of agent rules in sync across rule files such as Claude Code's `CLAUDE.md`. It owns a personal workflow ("sync-bare": PC <-> hub <-> GitHub, with Unison for files Git ignores) and makes it reproducible on a new machine.
+
+## Status
+
+Version 0.1, not released. Scope: Claude Code on Windows. Other agents (Pi) and Linux come later, once this path is fully tested.
+
+## How it works
+
+The CLI injects a rules block between two markers and never touches anything outside them:
+
+```
+<!-- fudou-ryouho-workflow:sync-bare -->
+...rules rendered from modules/sync-bare/...
+<!-- /fudou-ryouho-workflow:sync-bare -->
+```
+
+- Idempotent: running `sync` twice changes nothing the second time.
+- A backup of the target is written to `~/.fudou-ryouho-workflow/backups/` before every change.
+- Malformed markers (orphan, duplicated, reversed) make the CLI refuse to write.
+- Rule templates contain placeholders. Your own values (host, GitHub user, Unison path, hub home directory) are asked at `install`, stored in `~/.fudou-ryouho-workflow/config.json` and never committed.
+
+## Usage
+
+```sh
+node bin/fudou-ryouho-workflow.js install --target claude
+node bin/fudou-ryouho-workflow.js sync --dry-run
+node bin/fudou-ryouho-workflow.js sync
+```
+
+| Command | What it does |
+|---|---|
+| `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
+| `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
+
+Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
+
+Tests: `npm test` (Node 20+, no dependencies).
+
+## Documentation
+
+- [docs/overview.md](docs/overview.md): goal, principles, components, document map.
+- `modules/sync-bare/rules.md`: the rules template, the source of truth for commands.
+
+## Credits
+
+The marker-section idea comes from [gentle-ai](https://github.com/Gentleman-Programming/gentle-ai) (MIT), which injects managed sections into agent rule files. This project reimplements the concept in a much smaller form and shares no code with it.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

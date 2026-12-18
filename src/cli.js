@@ -1,0 +1,80 @@
+import os from 'node:os';
+import readline from 'node:readline/promises';
+import { dataDir, loadConfig, saveConfig } from './config.js';
+import { syncAll } from './sync.js';
+
+const HELP = `Usage:
+  fudou-ryouho-workflow install [--target claude]... [--file <path>]...
+                                [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
+  fudou-ryouho-workflow sync [--dry-run]
+
+Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
+
+const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
+
+function parse(args) {
+  const opts = { targets: [], values: {}, dryRun: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--target') opts.targets.push({ name: args[++i] });
+    else if (a === '--file') opts.targets.push({ file: args[++i] });
+    else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = args[++i];
+    else throw new Error(`Unknown option "${a}".`);
+  }
+  return opts;
+}
+
+async function defaultAsk(question) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return (await rl.question(question)).trim(); } finally { rl.close(); }
+}
+
+function report(log, results, dryRun) {
+  for (const r of results) log(`${dryRun && r.status !== 'unchanged' ? `would be ${r.status}` : r.status}: ${r.file}`);
+}
+
+export async function main(argv, io = {}) {
+  const env = io.env ?? process.env;
+  const home = io.home ?? os.homedir();
+  const platform = io.platform ?? process.platform;
+  const log = io.log ?? console.log;
+  const ask = io.ask ?? defaultAsk;
+  const dir = dataDir(env, home);
+  const [cmd, ...rest] = argv;
+
+  try {
+    if (cmd === 'sync') {
+      const { dryRun } = parse(rest);
+      const config = loadConfig(dir);
+      if (!config) { log('No config found. Run "install" first.'); return 1; }
+      report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
+      return 0;
+    }
+    if (cmd === 'install') {
+      const opts = parse(rest);
+      const previous = loadConfig(dir);
+      const values = { ...previous?.values, ...opts.values };
+      for (const [flag, key] of Object.entries(FLAG_TO_KEY)) {
+        if (!values[key]) values[key] = await ask(`${flag.slice(2)}: `);
+      }
+      let targets = opts.targets.length ? opts.targets : previous?.targets ?? [];
+      if (!targets.length) {
+        const answer = await ask('Targets (comma separated: claude, or a file path): ');
+        targets = answer.split(',').map((s) => s.trim()).filter(Boolean)
+          .map((s) => (s === 'claude' ? { name: s } : { file: s }));
+      }
+      if (!targets.length) { log('At least one target is required.'); return 1; }
+      const config = { values, targets };
+      const results = syncAll({ config, dir, home, env, platform, dryRun: false });
+      saveConfig(dir, config);
+      report(log, results, false);
+      return 0;
+    }
+    log(HELP);
+    return 1;
+  } catch (err) {
+    log(`Error: ${err.message}`);
+    return 1;
+  }
+}

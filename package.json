@@ -1,0 +1,10 @@
+{
+  "name": "fudou-ryouho-workflow",
+  "version": "0.1.0",
+  "description": "Personal workflow CLI: syncs a marker-delimited rules block into agent rule files.",
+  "type": "module",
+  "bin": { "fudou-ryouho-workflow": "bin/fudou-ryouho-workflow.js" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
+  "license": "MIT"
+}
