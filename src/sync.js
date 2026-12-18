@@ -3,7 +3,8 @@ import path from 'node:path';
 import { injectSection } from './markers.js';
 import { renderModule } from './render.js';
 import { resolveTarget } from './targets.js';
-import { MODULES_DIR, PACKAGE_JSON } from './paths.js';
+import { MODULES_DIR } from './paths.js';
+import { cliVersion as readCliVersion } from './version.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 
 export const MODULE_IDS = ['sync-bare'];
@@ -26,8 +27,7 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
     if (existing.length) {
-      const version = cliVersion ?? JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8')).version;
-      createSnapshot({ dir, files: existing, cliVersion: version, now });
+      createSnapshot({ dir, files: existing, cliVersion: cliVersion ?? readCliVersion(), now });
     }
     for (const p of changed) {
       fs.mkdirSync(path.dirname(p.file), { recursive: true });

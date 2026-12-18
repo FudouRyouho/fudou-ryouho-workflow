@@ -58,3 +58,38 @@ export function pruneSnapshots(dir, keep) {
   for (const id of removed) fs.rmSync(path.join(backupsRoot(dir), id), { recursive: true, force: true });
   return removed;
 }
+
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+
+/**
+ * Restore every file of a snapshot to its original path.
+ * Everything is verified before the first write; files that would change are snapshotted first,
+ * so a restore can itself be undone. It does not prune: the source snapshot must survive.
+ */
+export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date() }) {
+  const snap = listSnapshots(dir).find((s) => s.id === id);
+  if (!snap) throw new Error(`Unknown snapshot "${id}". Run "backup list" to see the available ones.`);
+  const plan = snap.manifest.files.map((e) => {
+    if (!path.isAbsolute(e.original ?? '') || path.basename(e.backup ?? '') !== e.backup || e.backup === '') {
+      throw new Error(`Snapshot "${id}" has an unsafe manifest entry; refusing to restore.`);
+    }
+    const source = path.join(backupsRoot(dir), id, e.backup);
+    if (!fs.existsSync(source)) throw new Error(`Snapshot "${id}" is missing ${e.backup}; refusing to restore.`);
+    const content = fs.readFileSync(source);
+    if (sha256(content) !== e.sha256) throw new Error(`Snapshot "${id}" is corrupt: ${e.backup} does not match its checksum; refusing to restore.`);
+    const exists = fs.existsSync(e.original);
+    const same = exists && Buffer.compare(fs.readFileSync(e.original), content) === 0;
+    return { file: e.original, content, exists, status: same ? 'unchanged' : exists ? 'restored' : 'recreated' };
+  });
+  const changed = plan.filter((p) => p.status !== 'unchanged');
+  let preRestore = null;
+  if (!dryRun && changed.length) {
+    const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
+    if (existing.length) preRestore = createSnapshot({ dir, files: existing, cliVersion, now }).id;
+    for (const p of changed) {
+      fs.mkdirSync(path.dirname(p.file), { recursive: true });
+      fs.writeFileSync(p.file, p.content);
+    }
+  }
+  return { results: plan.map(({ file, status }) => ({ file, status })), preRestore };
+}

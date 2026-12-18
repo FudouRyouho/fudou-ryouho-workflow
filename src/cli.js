@@ -5,23 +5,29 @@ import { dataDir, loadConfig, saveConfig } from './config.js';
 import { syncAll } from './sync.js';
 import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
 import { PACKAGE_JSON } from './paths.js';
+import { listSnapshots, restoreSnapshot } from './backup.js';
+import { cliVersion } from './version.js';
 
 const HELP = `Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
   fudou-ryouho-workflow sync [--dry-run]
+  fudou-ryouho-workflow backup list
+  fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync]      check only: new release, local Unison; --sync then syncs
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 
-function parse(args) {
-  const opts = { targets: [], values: {}, dryRun: false, sync: false };
+function parse(args, { positional = false } = {}) {
+  const opts = { targets: [], values: {}, dryRun: false, sync: false, latest: false, ids: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--sync') opts.sync = true;
+    else if (a === '--latest') opts.latest = true;
+    else if (positional && !a.startsWith('--')) opts.ids.push(a);
     else if (a === '--target') opts.targets.push({ name: args[++i] });
     else if (a === '--file') opts.targets.push({ file: args[++i] });
     else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = args[++i];
@@ -54,6 +60,29 @@ export async function main(argv, io = {}) {
       const config = loadConfig(dir);
       if (!config) { log('No config found. Run "install" first.'); return 1; }
       report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
+      return 0;
+    }
+    if (cmd === 'backup' && rest[0] === 'list') {
+      parse(rest.slice(1));
+      const snaps = listSnapshots(dir);
+      if (!snaps.length) log('No backups.');
+      for (const { id, manifest } of snaps) {
+        log(`${id}  ${manifest.createdAt}  ${manifest.files.length} file(s)  (cli ${manifest.cliVersion})`);
+        for (const f of manifest.files) log(`  ${f.original}`);
+      }
+      return 0;
+    }
+    if (cmd === 'restore') {
+      const opts = parse(rest, { positional: true });
+      if (opts.latest === (opts.ids.length > 0) || opts.ids.length > 1) {
+        log('Specify exactly one of: a snapshot id, or --latest. See "backup list".');
+        return 1;
+      }
+      const id = opts.latest ? listSnapshots(dir)[0]?.id : opts.ids[0];
+      if (!id) { log('No backups to restore from.'); return 1; }
+      const { results, preRestore } = restoreSnapshot({ dir, id, dryRun: opts.dryRun, cliVersion: io.version ?? cliVersion() });
+      report(log, results, opts.dryRun);
+      if (preRestore) log(`pre-restore snapshot: ${preRestore} (restore it to undo)`);
       return 0;
     }
     if (cmd === 'upgrade') {
