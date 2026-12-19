@@ -55,6 +55,7 @@ fudou-ryouho-workflow upgrade
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
+| `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
@@ -68,6 +69,35 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
+
+### Inspect Git synchronization
+
+Run `fudou-ryouho-workflow status git` inside the checkout. It uses the active
+branch, even when it is not `main`. Configure the CLI host first. The origin
+must point to that host's `projects/<name>/<name>.git` (relative to the SSH
+home, or absolute under the configured `hubHome`).
+
+```text
+Project: study
+Branch: master
+Git
+  PC ↔ Hub      ↑ 1 commit  ↓ 0 commits  Ahead
+  Hub ↔ GitHub  ↑ 0 commits  ↓ 0 commits  Synchronized (last known; GitHub not queried)
+```
+
+↑ counts commits unique to the left side; ↓ counts commits unique to the right.
+Both nonzero means diverged, not a prediction about merge conflicts.
+The second row uses the hub's cached `github/<branch>` only. It may be stale.
+
+The CLI makes one noninteractive SSH query with strict host verification,
+without SSH agent or multiplexed connection reuse. It reads reachable commit
+IDs from the hub, not file contents. It never fetches, updates refs, runs
+Unison or contacts GitHub. Shallow history, unavailable refs or a failed
+query can leave a row incomplete (30 seconds and 16 MiB per process).
+
+Exit codes: `0` both comparisons available, even with pending commits;
+`2` missing or incomplete evidence (other results are retained); `1` invalid
+usage, configuration or repository context. Diagnostics go to stdout.
 
 ## Documentation
 
