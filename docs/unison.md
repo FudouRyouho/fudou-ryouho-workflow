@@ -23,4 +23,4 @@ Unison associates its archive with the local root path. Moving the project folde
 ## Platforms
 
 - **Windows**: Git Bash rewrites the remote binary path unless `MSYS_NO_PATHCONV=1` is set, and the connection fails. The variable is set only on the Unison command because it breaks `git clone` into local paths. The local root must be a Windows path (`cygpath -m`). With `core.autocrlf=false`, files travel byte for byte.
-- **Linux**: not verified on a real machine. Open questions: Unison install, case-sensitive names, executable bits and symlinks between NTFS and ext4, line endings.
+- **Linux** (CachyOS, verified): the Unison version must match the hub's. The remote path is absolute, so the URL has a double slash (`ssh://<host>//<absolute-hub-home>/...`); it works, leave it. `-servercmd` points to the hub's binary. No problems with permissions, case-sensitive names, line endings or symlinks. Moving a project between NTFS and ext4 was not tested.

@@ -4,7 +4,7 @@ A small CLI that keeps one block of agent rules in sync across rule files such a
 
 ## Status
 
-Version 0.2.0 (released on GitHub). Scope: Claude Code on Windows. Other agents (Pi) and Linux come later, once this path is fully tested.
+Version 0.2.0 (released on GitHub). Scope: Claude Code on Windows and Linux (CachyOS). Other agents (Pi) come later.
 
 ## How it works
 

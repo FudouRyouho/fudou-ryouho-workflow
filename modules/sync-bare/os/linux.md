@@ -1,6 +1,6 @@
 ### Linux
 
-- Not verified on a real machine. Say so when using it.
+- The remote path is absolute, so the URL has a double slash (`ssh://<host>//home/...`): that is correct, do not "fix" it.
 - Command:
 
 ```sh
