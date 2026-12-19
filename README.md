@@ -72,6 +72,33 @@ Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
 
+### Manage local projects
+
+A project is a Git checkout, including one without a remote, commits or a
+Unison manifest. The local registry is `projects.json` in the CLI data
+directory, independent of installation settings. No agents or hub are needed.
+
+```sh
+fudou-ryouho-workflow project add . --name study
+fudou-ryouho-workflow project discover ~/projects ~/experiments
+fudou-ryouho-workflow project discover ~/projects ~/experiments --apply
+fudou-ryouho-workflow project list --json
+fudou-ryouho-workflow project show study
+fudou-ryouho-workflow project disable study
+fudou-ryouho-workflow project enable study
+```
+
+Discovery previews immediate child repositories only. Use `--apply` to add
+candidates and remember those roots; omit roots on later runs to reuse them.
+Bare repositories and linked worktrees are reported but not added. Register
+exceptions by path. Adding a path twice keeps its enabled state. Missing
+directories stay registered. Disabling never modifies a checkout.
+
+A recognized hub origin supplies the default name; otherwise the directory
+name is a local label, not proof of a remote. If names or origin URLs collide,
+select an absolute path or a path beginning with `./`. Use `--json` for
+machine-readable results without remote URLs.
+
 ### Inspect private synchronization
 
 Run `fudou-ryouho-workflow status unison` from the checkout. It requires a matching
