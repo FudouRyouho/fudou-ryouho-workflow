@@ -15,7 +15,7 @@ Remote operations are hard to undo and outward-facing. Permission to develop loc
 
 ## The one exception: setup
 
-"inicia el workflow de sync-bare" does not run anything on its own. It makes the agent present a complete plan with the external-effect steps marked, then stop. Approving that plan authorizes the whole plan, including the initial manifest sync. It does not authorize a publication to GitHub: the first "push remoto" is always a separate order.
+"inicia el workflow de sync-bare" does not write anything on its own. It authorizes one read-only SSH probe to `<host>` (list the hub paths, `remote -v`, `branch -a`) so the plan reflects the real hub state, then the agent presents a complete plan with the external-effect steps marked and stops. Approving that plan authorizes the whole plan, including the initial manifest sync. It does not authorize a publication to GitHub: the first "push remoto" is always a separate order.
 
 ## No ambient access
 

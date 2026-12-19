@@ -41,3 +41,9 @@ Tools may create refs such as `refs/time-machine/*`. Pushes name the branch expl
 ## 9. Conflicts and mass deletions in Unison
 
 Conflicts are skipped in batch mode; emptying a listed directory aborts. Neither has been exercised round-trip across two real machines. See [verification-status.md](verification-status.md).
+
+## 10. The hub already has the bare repository
+
+- **Symptom**: the plan proposes `mkdir`, `git init --bare` and `remote add` for a hub that already holds `~/projects/<name>/<name>.git` (for example from an earlier, interrupted setup).
+- **Cause**: the plan was built from GitHub state only; the hub was never inspected, so Case B was assumed.
+- **Handling**: the trigger authorizes one read-only SSH probe before the plan. Existing hub state is marked "already present, skipped"; mismatches (no `github` remote, missing `<default>` branch) go to the owner as a decision. See [setup.md](setup.md).
