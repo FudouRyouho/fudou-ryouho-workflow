@@ -1,5 +1,4 @@
-import { statusUnison } from './status-unison.js';
-import { statusGit } from './status-git.js';
+import { runStatus } from './status.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline/promises';
@@ -19,6 +18,7 @@ const HELP = `Run with no arguments in a terminal to open the interactive menu.
 Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
+  fudou-ryouho-workflow status           Combined Git and Unison summary; no sync
   fudou-ryouho-workflow status unison    Compare manifests and preview private changes; no sync
   fudou-ryouho-workflow status git    SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
@@ -81,16 +81,7 @@ export async function main(argv, io = {}) {
       };
       return await runMenu({ ui, run, dir, home });
     }
-    if (cmd === 'status') {
-      if (rest.length === 1 && rest[0] === 'unison') {
-        return statusUnison(loadConfig(dir)?.values ?? {}, { ...io, home, env, log });
-      }
-      if (rest.length !== 1 || rest[0] !== 'git') {
-        log('Usage: fudou-ryouho-workflow status git | status unison');
-        return 1;
-      }
-      return statusGit(loadConfig(dir)?.values ?? {}, log, io.statusSSH);
-    }
+    if (cmd === 'status') return runStatus(rest, loadConfig(dir)?.values ?? {}, { ...io, home, env, log });
     if (cmd === 'sync') {
       const { dryRun } = parse(rest);
       const config = loadConfig(dir);

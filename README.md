@@ -55,6 +55,7 @@ fudou-ryouho-workflow upgrade
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
+| `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
 | `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
 | `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |

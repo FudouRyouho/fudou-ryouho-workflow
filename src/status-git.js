@@ -1,4 +1,4 @@
-import { git, currentProject, ssh } from './status-common.js';
+import { gitAt, currentProject, ssh } from './status-common.js';
 
 // One observation on the hub. Resolve tips once. Only commit IDs cross SSH;
 // the GitHub comparison is made where both histories are already present.
@@ -27,7 +27,7 @@ git rev-list "$hub" --
 `;
 }
 
-function format(result) {
+export function formatGit(result) {
   if (typeof result === 'string') return result;
   const { up, down } = result;
   const commits = n => n + (n === 1 ? ' commit' : ' commits');
@@ -42,10 +42,10 @@ function history(lines) {
   return new Set(lines);
 }
 
-function comparePC(branch, hub) {
+function comparePC(branch, hub, cwd) {
   try {
-    if (git('rev-parse', '--is-shallow-repository') !== 'false') return 'Unknown (shallow PC history)';
-    const pc = history(git('rev-list', 'refs/heads/' + branch, '--').split(/\r?\n/));
+    if (gitAt(cwd, 'rev-parse', '--is-shallow-repository') !== 'false') return 'Unknown (shallow PC history)';
+    const pc = history(gitAt(cwd, 'rev-list', 'refs/heads/' + branch, '--').split(/\r?\n/));
     let shared = 0;
     for (const id of pc) if (hub.has(id)) shared++;
     return { up: pc.size - shared, down: hub.size - shared };
@@ -54,7 +54,7 @@ function comparePC(branch, hub) {
   }
 }
 
-function compare(host, project, transport) {
+function compare(host, project, transport, cwd) {
   const both = reason => [reason, reason];
   try {
     const output = transport(host, hubScript(project.repo, project.branch)).trimEnd();
@@ -68,19 +68,15 @@ function compare(host, project, transport) {
       const [up, down] = cached.split(/\s+/).map(Number);
       published = { up, down };
     }
-    return [comparePC(project.branch, hub), published];
+    return [comparePC(project.branch, hub, cwd), published];
   } catch {
     return both('Unknown (hub unavailable or incomplete response)');
   }
 }
 
-export function statusGit({ host, hubHome }, log, transport = ssh) {
-  const project = currentProject(host, hubHome);
-  const [local, published] = compare(host, project, transport);
-  log('Project: ' + project.name);
-  log('Branch: ' + project.branch);
-  log('Git');
-  log('  PC ↔ Hub      ' + format(local));
-  log('  Hub ↔ GitHub  ' + format(published) + ' (last known; GitHub not queried)');
-  return typeof local === 'string' || typeof published === 'string' ? 2 : 0;
+export function statusGit({ host, hubHome }, { cwd, statusSSH = ssh }) {
+  const project = currentProject(host, hubHome, 'git', cwd);
+  const [pcHub, hubGitHub] = compare(host, project, statusSSH, cwd);
+  const code = typeof pcHub === 'string' || typeof hubGitHub === 'string' ? 2 : 0;
+  return { name: project.name, branch: project.branch, code, pcHub, hubGitHub, githubSource: 'last known' };
 }

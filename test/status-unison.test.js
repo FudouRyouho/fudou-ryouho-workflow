@@ -73,21 +73,25 @@ function fixture(t) {
     args[i] = posix(replica);
     return spawnSync('unison', args, opts);
   }
-  async function check(code, pattern, run = preview) {
+  async function check(code, pattern, run = preview, combined = false, gitResult) {
     const before = snapshot(root);
     const lines = [];
-    const actual = await main(['status', 'unison'], { env, home: root, statusSSH: (host, script) => {
+    const actual = await main(combined ? ['status'] : ['status', 'unison'], { env, home: root, statusSSH: (host, script) => {
       assert.equal(host, 'lab@hub');
+      if (script.includes('git rev-list')) {
+        assert.ok(combined);
+        return gitResult ?? 'missing';
+      }
       return shell(script);
     }, statusPreview: run, log: line => lines.push(line) });
     const out = lines.join('\n');
     assert.equal(actual, code, out);
     assert.match(out, pattern);
-    assert.doesNotMatch(out, /AGENTS\.md|context\.md|odd\/|design\/|GitHub|---->|<----/);
+    if (!combined) assert.doesNotMatch(out, /AGENTS\.md|context\.md|odd\/|design\/|GitHub|---->|<----/);
     assert.equal(snapshot(root), before);
     return out;
   }
-  return { remote, replica, archive, check, seed, git, shell, previews: () => previews };
+  return { root, remote, replica, archive, check, seed, git, shell, previews: () => previews };
 }
 
 test('manifest mismatch, absence and unsafe paths stop before preview', async t => {
@@ -177,4 +181,44 @@ test('Unison SSH invocation preserves server arguments and isolates the hub arch
     '" && echo "$UNISON"\'';
   assert.equal(f.shell('set -eu; export ORIGINAL="$UNISON"; d=$(' + probe +
     '); test -n "$d" && test ! -e "$d" && echo cleaned').trim(), 'cleaned');
+});
+
+test('combined summary preserves both sections and reports partial evidence', real, async t => {
+  const f = fixture(t);
+  f.git('-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid', 'commit', '-qm', 'base', '--allow-empty');
+  const graph = '0\t0\n' + f.git('rev-parse', 'HEAD');
+  f.seed();
+  const clean = await f.check(0, /Files +Synchronized/, undefined, true, graph);
+  assert.match(clean, /PC ↔ Hub +↑ 0 commits/);
+  assert.equal(clean.match(/Project:/g).length, 1);
+  fs.writeFileSync('context.md', 'local addition');
+  const partial = await f.check(2, /Missing hub branch/, undefined, true);
+  assert.match(partial, /Files +↑ 1 +↓ 0/);
+  const standalone = await f.check(0, /Files +↑ 1 +↓ 0/);
+  const mixed = await f.check(0, /Files +↑ 1 +↓ 0/, undefined, true, graph);
+  assert.equal(mixed.split('Unison\n')[1], standalone.split('Unison\n')[1]);
+  fs.writeFileSync(f.remote, 'odd\n');
+  const drift = await f.check(2, /Not checked — manifest mismatch/, undefined, true, graph);
+  assert.match(drift, /Hub ↔ GitHub +↑ 0 commits/);
+});
+
+test('absolute hubHome keeps the preview inside the configured lab home', async t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.archive, 'ar' + 'a'.repeat(32)), 'dummy');
+  const cfg = path.join(f.root, 'config.json');
+  const config = JSON.parse(fs.readFileSync(cfg));
+  config.values.hubHome = '/tmp/workflow-lab';
+  fs.writeFileSync(cfg, JSON.stringify(config));
+  const prev = process.cwd();
+  const seen = [];
+  await main(['status', 'unison'], {
+    home: f.root, env: { FUDOU_RYOUHO_WORKFLOW_HOME: f.root, UNISON: f.archive },
+    statusSSH: () => Buffer.from(manifest).toString('base64'),
+    statusPreview: args => {
+      seen.push(args[args.indexOf('-servercmd') + 1]);
+      return { status: 3, stderr: '', stdout: '' };
+    }, log: () => {},
+  });
+  assert.equal(process.cwd(), prev);
+  assert.match(seen[0], /src="\/tmp\/workflow-lab\/\.unison"/);
 });

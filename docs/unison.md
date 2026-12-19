@@ -38,8 +38,9 @@ The hub needs a POSIX shell, base64, mktemp and the configured Unison binary.
 Use simple absolute or home-relative hub paths (letters, digits, dots, underscores,
 hyphens and slashes). No changes to SSH configuration are made.
 
-Both ends copy archive files from `UNISON` (default: `~/.unison`) to temporary
-directories. No user profiles, preferences or locks are copied. The client uses
+The client copies archives from `UNISON` (default: `~/.unison`). The server uses
+`<hubHome>/.unison` for an explicit directory, or its own `UNISON` (default:
+`~/.unison`) for `hubHome=~`. Both copies are temporary. No user profiles, preferences or locks are copied. The client uses
 a private directory under the user home and the server uses a private directory
 under /tmp. The diagnostic lists proposals and quits using the Unison 2.54.0
 text interface. A missing baseline, unexpected prompt or unrecognized result
