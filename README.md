@@ -55,6 +55,7 @@ fudou-ryouho-workflow upgrade
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
+| `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
 | `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
@@ -69,6 +70,29 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
+
+### Inspect private synchronization
+
+Run `fudou-ryouho-workflow status unison` from the checkout. It requires a matching
+hub origin, configured `host`, `hubHome` and `unisonRemote`, and existing Unison
+history on both sides. It does not query Git history or GitHub.
+
+```text
+Project: study
+Unison
+  Manifest     Synchronized
+  Files        ↑ 1  ↓ 1  Conflicts: 1
+```
+
+↑ means PC to hub, ↓ hub to PC. These are **proposed actions**, including
+deletions. A directory action may cover multiple files. Conflicts are separate.
+A divergent manifest stops the check before any file preview. The command
+does not show a diff, propagate changes or initialize missing histories.
+
+Exit `0` means a completed inspection, even with conflicts. Exit `2` means
+inspection was blocked or incomplete. Exit `1` means invalid usage, configuration
+or repository context. See [Unison inspection](docs/unison.md#read-only-status)
+for the supported environment and limitations.
 
 ### Inspect Git synchronization
 

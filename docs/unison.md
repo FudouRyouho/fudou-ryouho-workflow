@@ -24,3 +24,24 @@ Unison associates its archive with the local root path. Moving the project folde
 
 - **Windows**: Git Bash rewrites the remote binary path unless `MSYS_NO_PATHCONV=1` is set, and the connection fails. The variable is set only on the Unison command because it breaks `git clone` into local paths. The local root must be a Windows path (`cygpath -m`). With `core.autocrlf=false`, files travel byte for byte.
 - **Linux** (CachyOS, verified): the Unison version must match the hub's. The remote path is absolute, so the URL has a double slash (`ssh://<host>//<absolute-hub-home>/...`); it works, leave it. `-servercmd` points to the hub's binary. No problems with permissions, case-sensitive names, line endings or symlinks. Moving a project between NTFS and ext4 was not tested.
+
+## Read-only status
+
+`status unison` compares the manifest bytes over SSH before checking selected
+paths. Blank lines and lines beginning with `#` are not paths. Use ignored,
+untracked relative paths with forward slashes, not patterns or parent traversal.
+The manifest itself must also be ignored. The preview applies the workflow's
+standard executable, SQLite and node_modules exclusions.
+
+The CLI uses noninteractive SSH with the same host verification as `status git`.
+The hub needs a POSIX shell, base64, mktemp and the configured Unison binary.
+Use simple absolute or home-relative hub paths (letters, digits, dots, underscores,
+hyphens and slashes). No changes to SSH configuration are made.
+
+Both ends copy archive files from `UNISON` (default: `~/.unison`) to temporary
+directories. No user profiles, preferences or locks are copied. The client uses
+a private directory under the user home and the server uses a private directory
+under /tmp. The diagnostic lists proposals and quits using the Unison 2.54.0
+text interface. A missing baseline, unexpected prompt or unrecognized result
+is not evidence of synchronization. Do not run alongside a real sync: the two
+archive copies are not an atomic snapshot.

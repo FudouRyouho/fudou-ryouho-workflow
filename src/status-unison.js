@@ -1,0 +1,149 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { currentProject, git, ssh, sshOptions } from './status-common.js';
+
+const manifest = '.unison-paths';
+const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*'];
+const blocked = reason => ({ code: 2, files: 'Not checked — ' + reason });
+
+function parse(bytes) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return null; }
+  const paths = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+  if (!paths.length || paths.some(p =>
+    /[\x00-\x1f:*?\[\]\\]/.test(p) || p.startsWith('-') ||
+    p.split('/').some(part => !part || part === '.' || part === '..' ||
+      part.toLowerCase() === '.git' || part === manifest))) return null;
+  return [...new Set(paths)];
+}
+
+function checkManifests(root, host, remote, transport) {
+  let local;
+  try {
+    const file = path.join(root, manifest);
+    if (!fs.lstatSync(file).isFile()) return blocked('invalid local manifest');
+    local = fs.readFileSync(file);
+  } catch (e) {
+    return blocked(e.code === 'ENOENT' ? 'local manifest missing' : 'local manifest unreadable');
+  }
+  const paths = parse(local);
+  if (!paths) return blocked('invalid local manifest');
+
+  let response;
+  try {
+    response = transport(host, `set -eu
+file="${remote}/.unison-paths"
+if test -L "$file"; then echo invalid
+elif ! test -e "$file"; then echo missing
+elif ! test -f "$file"; then echo invalid
+else base64 < "$file"; fi
+`).trim();
+  } catch { return blocked('hub manifest unreadable or hub unavailable'); }
+  if (response === 'missing') return blocked('hub manifest missing');
+  const other = Buffer.from(response, 'base64');
+  if (response === 'invalid' || other.toString('base64') !== response.replace(/\s/g, '') || !parse(other)) {
+    return blocked('invalid hub manifest');
+  }
+  if (!local.equals(other)) return { ...blocked('manifest mismatch'), state: 'Divergent' };
+
+  const files = [manifest, ...paths];
+  try {
+    if (git('-C', root, '--literal-pathspecs', 'ls-files', '-z', '--', ...files)) {
+      return blocked('manifest or private paths tracked by Git');
+    }
+    // A rule like design/* matches design/ and its contents, not the bare name.
+    const targets = files.map(p => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory() ? p + '/' : p);
+    const ignored = git('-C', root, 'check-ignore', '--no-index', '--', ...targets);
+    if (ignored.split('\n').length !== files.length ||
+        git('-C', root, '--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...files)) return blocked('private paths not ignored by Git');
+  } catch { return blocked('cannot verify Git exclusions'); }
+  return { paths: files };
+}
+
+// Unison appends -server to this command. Keep the original server process
+// arguments and protocol streams intact. Never load user profiles or locks.
+function serverCommand(binary) {
+  // Unison tokenizes servercmd before SSH joins it again. Use explicit
+  // separators, no embedded single quotes or backslash escapes.
+  const script = [
+    'set -eu; umask 077;',
+    'src=${UNISON:-"$HOME/.unison"};',
+    'tmp=$(mktemp -d /tmp/frw-unison.XXXXXXXXXX);',
+    'trap "rm -rf -- $tmp" EXIT;',
+    'for file in "$src"/ar*; do',
+    'test -f "$file" && ! test -L "$file" || continue;',
+    'suffix=${file##*/ar};',
+    'case "$suffix" in ""|*[!0-9a-f]*) continue;; esac;',
+    'cp -- "$file" "$tmp/";',
+    'done;',
+    'export UNISON="$tmp";',
+    `"${binary}" "$@"`,
+  ].join(' ');
+  return "sh -c '" + script + "' sh";
+}
+
+function summarize({ status, stdout, stderr, error }) {
+  if (error) return blocked(error.code === 'ENOENT' ? 'Unison not installed' : 'Unison preview failed');
+  if (/No archive files|Press return to continue|archive files.*not found/i.test(stdout + stderr)) {
+    return blocked('history unavailable or unexpected prompt');
+  }
+  const clean = /Nothing to do: replicas have (?:not changed|been changed only in identical ways) since last sync\.\s*$/;
+  if (status === 0 && clean.test(stderr)) {
+    return { code: 0, files: 'Synchronized' };
+  }
+  // L prints all pending actions; q cancels. Exit 3 alone also covers failures.
+  const list = stdout.match(/\[[f]?\] L([\s\S]*?)\r?\n[^\n]*\[[f]?\] q\s*$/);
+  if (status !== 3 || !list || !/Terminated!\s*$/.test(stderr)) {
+    return blocked('unrecognized Unison preview');
+  }
+  const actions = { '---->': 0, '<----': 0, '<-?->': 0 };
+  for (const row of list[1].trim().split(/\r?\n/)) {
+    const arrow = row.trimStart().match(/^(?:[a-zA-Z ]{1,12}\s+)?(---->|<----|<-\?->)\s/)?.[1];
+    if (!arrow) return blocked('unrecognized Unison action');
+    actions[arrow]++;
+  }
+  return { code: 0, files: `↑ ${actions['---->']}  ↓ ${actions['<----']}  Conflicts: ${actions['<-?->']}` };
+}
+
+function preview({ root, home, env, host, url, binary, paths, run }) {
+  const history = env.UNISON || path.join(home, '.unison');
+  let scratch;
+  try {
+    const archives = fs.readdirSync(history, { withFileTypes: true })
+      .filter(f => f.isFile() && /^ar[0-9a-f]+$/.test(f.name));
+    if (!archives.length) return blocked('local history unavailable');
+    scratch = fs.mkdtempSync(path.join(home, '.frw-preview-'));
+    for (const { name } of archives) fs.copyFileSync(path.join(history, name), path.join(scratch, name));
+    const args = ['-root', root.replaceAll('\\', '/'), '-root', 'ssh://' + host + '/' + url,
+      '-sshargs', sshOptions.join(' '), '-servercmd', serverCommand(binary),
+      '-ui', 'text', '-dumbtty', '-color', 'false', '-log=false', '-fastcheck', 'false',
+      ...paths.flatMap(p => ['-path', p]), ...exclusions.flatMap(p => ['-ignore', p])];
+    return summarize(run(args, {
+      cwd: root, input: 'L\nq\n', encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024,
+      env: { ...env, UNISON: scratch, MSYS_NO_PATHCONV: '1' },
+    }));
+  } catch { return blocked('cannot inspect isolated Unison history'); }
+  finally { if (scratch) fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
+export function statusUnison({ host, hubHome, unisonRemote }, { home, env, log, statusSSH = ssh,
+  statusPreview = (args, opts) => spawnSync('unison', args, opts) }) {
+  const { name } = currentProject(host, hubHome, 'unison');
+  const root = git('rev-parse', '--show-toplevel');
+  const safe = value => typeof value === 'string' && /^(?:~|\/|~?\/[\w./-]+)$/.test(value) &&
+    !value.split('/').includes('..');
+  if (!safe(hubHome) || !safe(unisonRemote)) throw new Error('Configure valid hubHome and unisonRemote paths.');
+  const base = hubHome.replace(/\/+$/, '').replace(/^~\//, '');
+  const folder = 'projects/' + name + '/sync';
+  const url = base === '~' ? folder : base + '/' + folder;
+  const remote = url.startsWith('/') ? url : '$HOME/' + url;
+  const check = checkManifests(root, host, remote, statusSSH);
+  const result = check.paths ? preview({ root, home, env, host, url, paths: check.paths,
+    binary: unisonRemote.replace(/^~/, '$HOME'), run: statusPreview }) : check;
+  log('Project: ' + name);
+  log('Unison');
+  log('  Manifest     ' + (check.state ?? (check.paths ? 'Synchronized' : 'Blocked')));
+  log('  Files        ' + result.files);
+  return result.code;
+}
