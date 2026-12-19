@@ -113,6 +113,20 @@ function report(result, json, log) {
   return 0;
 }
 
+export function openCheckout(dir, folder) {
+  let root;
+  try { root = fs.realpathSync(gitAt(path.resolve(folder), 'rev-parse', '--show-toplevel')); }
+  catch { throw new Error('Expected a Git checkout.'); }
+  const info = inspect(root);
+  const project = { name: candidate(root, info).name, path: root };
+  let registry;
+  try { registry = load(dir); }
+  catch { return { ...project, unavailable: true }; }
+  const entry = select(registry, root);
+  if (entry) return entry;
+  return { ...project, canRegister: info.kind === 'checkout' };
+}
+
 function projectStatus(args, io) {
   const channel = ['git', 'unison'].includes(args.at(-1)) ? args.pop() : null;
   if (args.length > 1 || args[0]?.startsWith('--')) {

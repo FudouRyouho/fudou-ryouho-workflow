@@ -124,6 +124,13 @@ checkout, standalone `status`, `status git` and `status unison` remain available
 without consulting the registry. Append `--path <checkout>` to any of the three
 to inspect another checkout.
 
+The interactive menu always starts at the main menu. Under **Projects**, choose
+**Open current repository**, **Open by path**, or **Registered projects**.
+Opening a checkout is local. Only selecting a workflow status channel queries
+the hub. After a check, select another channel or go back to the same project.
+Registration changes refresh the project menu. **Change project** returns to
+Projects; **Back** or cancel goes up one level. Discovery asks before applying.
+
 ### Inspect private synchronization
 
 Run `fudou-ryouho-workflow status unison` from the checkout. It requires a matching
