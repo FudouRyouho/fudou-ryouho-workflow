@@ -23,13 +23,10 @@ function print({ name, git, unison }, log) {
   }
 }
 
-export function runStatus(args, values, io) {
-  const [channel] = args;
-  if (args.length && (args.length !== 1 || !['git', 'unison'].includes(channel))) {
-    throw new Error('Usage: fudou-ryouho-workflow status git | status unison | status');
-  }
-  const git = channel !== 'unison' ? inspect(statusGit, values, io) : undefined;
-  const unison = channel !== 'git' ? inspect(statusUnison, values, io) : undefined;
+export function runStatus({ channel, cwd, config }, io) {
+  const context = { ...io, cwd };
+  const git = channel !== 'unison' ? inspect(statusGit, config, context) : undefined;
+  const unison = channel !== 'git' ? inspect(statusUnison, config, context) : undefined;
   const results = [git, unison].filter(Boolean);
   const code = results.every(r => r.code === 1) ? 1 : results.some(r => r.code) ? 2 : 0;
   const report = { name: git?.name ?? unison?.name, git, unison, code };

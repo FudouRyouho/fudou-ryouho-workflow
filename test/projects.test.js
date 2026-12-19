@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { main } from '../src/cli.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,4 +86,83 @@ test('same origin blocks name-only selection and never discloses the URL', t => 
   for (const name of ['one', 'two']) run(['add', repo(name, url), '--name', name]);
   assert.doesNotMatch(run(['list', '--json']), /secret|example.invalid/);
   assert.match(run(['show', 'one'], 1), /ambiguous/i);
+});
+
+test('project status selects a named checkout without changing cwd and rejects disabled records', async t => {
+  const { repo, root, env, dir, run, git, file } = lab(t);
+  const folder = repo('moved', 'lab@hub:projects/study/study.git');
+  git('-C', folder, '-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid',
+    'commit', '-qm', 'base', '--allow-empty');
+  run(['add', folder]);
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
+    values: { host: 'lab@hub', hubHome: '~', unisonRemote: '/bin/unison' }, targets: [],
+  }));
+  const previous = process.cwd();
+  let calls = 0;
+  const invoke = async (args, expected) => {
+    const out = [];
+    const before = fs.readFileSync(file);
+    const code = await main(['project', 'status', ...args, '--json'], {
+      env, home: root, log: v => out.push(v),
+      statusSSH: (host, script) => {
+        calls++;
+        assert.match(script, /projects\/study\/study.git/);
+        return 'missing';
+      },
+    });
+    assert.equal(process.cwd(), previous);
+    assert.deepEqual(fs.readFileSync(file), before);
+    assert.equal(code, expected, out.join('\n'));
+    return JSON.parse(out.join('\n'));
+  };
+  const gitOnly = await invoke(['study', 'git'], 2);
+  assert.equal(gitOnly.git.branch, 'master');
+  assert.equal(gitOnly.git.pcHub, 'Missing hub branch');
+  assert.equal(gitOnly.unison, undefined);
+  const combined = await invoke([folder], 2);
+  assert.deepEqual(combined.git, gitOnly.git);
+  assert.match(combined.unison.files, /local manifest missing/);
+  run(['disable', 'study']);
+  assert.match((await invoke(['study'], 1)).error, /disabled/i);
+  assert.equal(calls, 2);
+});
+
+test('explicit path works without registration and ambiguous selections fail locally', t => {
+  const { repo, run, file } = lab(t);
+  const one = repo('one/demo');
+  assert.match(run(['status', one, 'git'], 1), /configure/i);
+  assert.equal(fs.existsSync(file), false);
+  run(['add', one]);
+  run(['add', repo('two/demo')]);
+  assert.match(run(['status', 'demo'], 1), /ambiguous/i);
+  assert.match(run(['status', 'unknown'], 1), /not registered/i);
+});
+
+test('status by cwd or path ignores a broken registry; names still require it', t => {
+  const { repo, file, dir, run } = lab(t);
+  const folder = repo('study');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(file, '{invalid');
+  const expected = run(['status', 'git'], 1, folder);
+  assert.match(expected, /configure/i);
+  assert.equal(run(['status', folder, 'git'], 1), expected);
+  assert.match(run(['status', 'study', 'git'], 1), /registry/i);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{invalid');
+});
+
+test('standalone status selects an explicit checkout for each channel', async t => {
+  const { repo, dir, env, root } = lab(t);
+  const folder = repo('study', 'lab@hub:projects/study/study.git');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ values: { host: 'lab@hub', hubHome: '~', unisonRemote: '/bin/unison' }, targets: [] }));
+  for (const channel of [[], ['git'], ['unison']]) {
+    const out = [];
+    const code = await main(['status', ...channel, '--path', folder], {
+      env, home: root, log: line => out.push(line), statusSSH: () => 'missing',
+    });
+    assert.equal(code, 2, out.join(' '));
+    assert.ok(out.includes('Project: study'));
+    assert.equal(out.includes('Git'), channel[0] !== 'unison');
+    assert.equal(out.includes('Unison'), channel[0] !== 'git');
+  }
 });

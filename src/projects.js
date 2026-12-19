@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { loadConfig } from './config.js';
+import { runStatus } from './status.js';
 import { gitAt } from './status-common.js';
 
 const key = s => process.platform === 'win32' ? s.toLowerCase() : s;
@@ -60,9 +62,11 @@ function describe(projects) {
   });
 }
 
+const isPath = s => s === '.' || s === '..' || /[\\/]/.test(s);
+
 function select(registry, selector) {
   if (!selector) throw new Error('Specify a project name or path.');
-  if (selector === '.' || selector === '..' || /[\\/]/.test(selector)) {
+  if (isPath(selector)) {
     const folder = path.resolve(selector);
     const target = fs.existsSync(folder) ? fs.realpathSync(folder) : folder;
     return registry.projects.find(p => key(p.path) === key(target));
@@ -109,9 +113,28 @@ function report(result, json, log) {
   return 0;
 }
 
-export function projectCommand(args, { dir, log }) {
+function projectStatus(args, io) {
+  const channel = ['git', 'unison'].includes(args.at(-1)) ? args.pop() : null;
+  if (args.length > 1 || args[0]?.startsWith('--')) {
+    throw new Error('Usage: project status [name|path] [git|unison] [--json]');
+  }
+  const [selector] = args;
+  let cwd = process.cwd();
+  if (selector && isPath(selector)) cwd = path.resolve(selector);
+  else if (selector) {
+    const entry = select(load(io.dir), selector);
+    if (!entry) throw new Error('Project not registered.');
+    if (!entry.enabled) throw new Error('Project is disabled. Enable it before checking status.');
+    cwd = entry.path;
+  }
+  return runStatus({ channel, cwd, config: loadConfig(io.dir)?.values ?? {} }, io);
+}
+
+export function projectCommand(args, io) {
+  const { dir, log } = io;
   const json = args.includes('--json');
   const [action, ...rest] = args.filter(a => a !== '--json');
+  if (action === 'status') return projectStatus(rest, { ...io, json });
   const registry = load(dir);
   const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path>'); };
   if (action === 'list' && !rest.length) {
