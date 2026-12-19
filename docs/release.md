@@ -4,10 +4,10 @@
 
 GitHub tags and releases. There is no npm registry publication: it needs an account and is hard to undo, and the audience today is one person on a few machines.
 
-Install a specific version:
+Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
 ```
 
 ## Versioning

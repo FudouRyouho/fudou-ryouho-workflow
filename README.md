@@ -4,7 +4,7 @@ A small CLI that keeps one block of agent rules in sync across rule files such a
 
 ## Status
 
-Version 0.2.0 (released on GitHub). Scope: Claude Code on Windows and Linux (CachyOS). Other agents (Pi) come later.
+Version 0.3.0 adds local project management and read-only Git and Unison status. Scope: Claude Code on Windows and Linux (CachyOS). Other agents (Pi) come later.
 
 ## How it works
 
@@ -26,7 +26,7 @@ The CLI injects a rules block between two markers and never touches anything out
 Once a release exists (see [docs/release.md](docs/release.md)):
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
 ```
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
