@@ -21,7 +21,7 @@ Otherwise stay inactive. The only way to start it is the trigger "inicia el work
 - "push remoto": `ssh <host> 'git -C <hub> push github <branch>'`.
 - "pull remoto": `ssh <host> 'git -C <hub> fetch github && git -C <hub> fetch github <default>:<default>'`. STOP there.
 - "realiza el unison sync": run the Unison command of the current OS section, one `-path` per line of `.unison-paths`.
-- "inicia el workflow de sync-bare": present the full setup plan, mark the external-effect steps, STOP and wait for approval.
+- "inicia el workflow de sync-bare": run the single read-only hub probe (see Setup plan), then present the full setup plan, mark the external-effect steps, STOP and wait for approval.
 
 ### Rules
 
@@ -43,7 +43,14 @@ Local folder name is not the project name. Resolve `<name>` in order, stop at fi
 
 ### Setup plan
 
-Present the whole plan before running anything. Mark external-effect steps (every SSH step to the hub, `gh repo create`). One approval covers the plan, including the initial manifest sync. Detect the case first: does the GitHub repository exist?
+Present the whole plan before running any write. Mark external-effect steps (every SSH step to the hub, `gh repo create`). One approval covers the plan, including the initial manifest sync.
+
+Detect state first, in this order, and never assume a case without the evidence:
+
+1. GitHub: does the repository exist? (`gh repo view <gh-user>/<name>`).
+2. Hub: the trigger authorizes ONE read-only SSH probe to `<host>`, nothing else: `ssh <host> 'ls -d ~/projects/<name>/<name>.git ~/projects/<name>/sync 2>&1; git -C <hub> remote -v 2>&1; git -C <hub> branch -a 2>&1'`. Resolve `<name>` first. If SSH fails, report it and stop; never retry with other channels.
+
+Build the plan from both results. If the hub bare repository or `sync` directory already exists, mark those steps "already present, skipped", never propose `mkdir`, `git init` or `remote add` over existing state, and report any mismatch (missing `github` remote, missing `<default>` branch, unexpected remote URL) as a decision for the owner. Present the evidence (probe output) inside the plan.
 
 Propose the `.unison-paths` entries inside the plan: directories listed in `.gitignore` that `git ls-files` does not list. Never ask for them as a separate question. Ask only for approval, then STOP.
 

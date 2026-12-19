@@ -1,0 +1,82 @@
+import { gitAt, currentProject, ssh } from './status-common.js';
+
+// One observation on the hub. Resolve tips once. Only commit IDs cross SSH;
+// the GitHub comparison is made where both histories are already present.
+function hubScript(repo, branch) {
+  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+  const directory = repo.startsWith('/') ? quote(repo) : '"$HOME"/' + quote(repo);
+  return `set -eu
+export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_NO_REPLACE_OBJECTS=1
+cd ${directory}
+test "$(git rev-parse --is-bare-repository)" = true
+branch=${quote(branch)}
+if ! hub=$(git rev-parse --verify --quiet "refs/heads/$branch"); then
+  echo missing
+  exit 0
+fi
+if test "$(git rev-parse --is-shallow-repository)" != false; then
+  echo shallow
+  exit 0
+fi
+if published=$(git rev-parse --verify --quiet "refs/remotes/github/$branch"); then
+  git rev-list --left-right --count "$hub...$published" -- || echo unknown
+else
+  echo missing
+fi
+git rev-list "$hub" --
+`;
+}
+
+export function formatGit(result) {
+  if (typeof result === 'string') return result;
+  const { up, down } = result;
+  const commits = n => n + (n === 1 ? ' commit' : ' commits');
+  const state = up && down ? 'Diverged' : up ? 'Ahead' : down ? 'Behind' : 'Synchronized';
+  return '↑ ' + commits(up) + '  ↓ ' + commits(down) + '  ' + state;
+}
+
+function history(lines) {
+  if (!lines.length || !lines.every(id => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id))) {
+    throw new Error('Invalid history');
+  }
+  return new Set(lines);
+}
+
+function comparePC(branch, hub, cwd) {
+  try {
+    if (gitAt(cwd, 'rev-parse', '--is-shallow-repository') !== 'false') return 'Unknown (shallow PC history)';
+    const pc = history(gitAt(cwd, 'rev-list', 'refs/heads/' + branch, '--').split(/\r?\n/));
+    let shared = 0;
+    for (const id of pc) if (hub.has(id)) shared++;
+    return { up: pc.size - shared, down: hub.size - shared };
+  } catch {
+    return 'Unknown (PC history unavailable)';
+  }
+}
+
+function compare(host, project, transport, cwd) {
+  const both = reason => [reason, reason];
+  try {
+    const output = transport(host, hubScript(project.repo, project.branch)).trimEnd();
+    if (output === 'missing') return both('Missing hub branch');
+    if (output === 'shallow') return both('Unknown (shallow hub history)');
+    const [cached, ...ids] = output.split(/\r?\n/);
+    const hub = history(ids);
+    let published = 'Unknown (GitHub history unavailable)';
+    if (cached === 'missing') published = 'Missing GitHub tracking ref';
+    if (/^\d+\s+\d+$/.test(cached)) {
+      const [up, down] = cached.split(/\s+/).map(Number);
+      published = { up, down };
+    }
+    return [comparePC(project.branch, hub, cwd), published];
+  } catch {
+    return both('Unknown (hub unavailable or incomplete response)');
+  }
+}
+
+export function statusGit({ host, hubHome }, { cwd, statusSSH = ssh }) {
+  const project = currentProject(host, hubHome, 'git', cwd);
+  const [pcHub, hubGitHub] = compare(host, project, statusSSH, cwd);
+  const code = typeof pcHub === 'string' || typeof hubGitHub === 'string' ? 2 : 0;
+  return { name: project.name, branch: project.branch, code, pcHub, hubGitHub, githubSource: 'last known' };
+}

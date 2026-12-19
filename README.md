@@ -4,7 +4,7 @@ A small CLI that keeps one block of agent rules in sync across rule files such a
 
 ## Status
 
-Version 0.1, not released. Scope: Claude Code on Windows. Other agents (Pi) and Linux come later, once this path is fully tested.
+Version 0.3.0 adds local project management and read-only Git and Unison status. Scope: Claude Code on Windows and Linux (CachyOS). Other agents (Pi) come later.
 
 ## How it works
 
@@ -26,7 +26,7 @@ The CLI injects a rules block between two markers and never touches anything out
 Once a release exists (see [docs/release.md](docs/release.md)):
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
 ```
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
@@ -55,6 +55,10 @@ fudou-ryouho-workflow upgrade
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
+| `project status [name or path] [git or unison]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
+| `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
+| `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
+| `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
@@ -68,6 +72,116 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
+
+### Manage local projects
+
+A project is a Git checkout, including one without a remote, commits or a
+Unison manifest. The local registry is `projects.json` in the CLI data
+directory, independent of installation settings. No agents or hub are needed.
+
+```sh
+fudou-ryouho-workflow project add . --name study
+fudou-ryouho-workflow project discover ~/projects ~/experiments
+fudou-ryouho-workflow project discover ~/projects ~/experiments --apply
+fudou-ryouho-workflow project list --json
+fudou-ryouho-workflow project show study
+fudou-ryouho-workflow project disable study
+fudou-ryouho-workflow project enable study
+```
+
+Discovery previews immediate child repositories only. Use `--apply` to add
+candidates and remember those roots; omit roots on later runs to reuse them.
+Bare repositories and linked worktrees are reported but not added. Register
+exceptions by path. Adding a path twice keeps its enabled state. Missing
+directories stay registered. Disabling never modifies a checkout.
+
+A recognized hub origin supplies the default name; otherwise the directory
+name is a local label, not proof of a remote. If names or origin URLs collide,
+select an absolute path or a path beginning with `./`. Use `--json` for
+machine-readable results without remote URLs.
+
+### Inspect a project from any directory
+
+```sh
+fudou-ryouho-workflow project status study
+fudou-ryouho-workflow project status study git
+fudou-ryouho-workflow project status study unison --json
+fudou-ryouho-workflow project status ./another-checkout
+fudou-ryouho-workflow status git --path ./another-checkout
+```
+
+Use a registered name, an explicit checkout path, or omit the selector inside a
+checkout. An explicit path does not need registration. Use a path for a project
+named `git` or `unison` to avoid the channel keyword. Only selection by name reads the registry and requires an enabled entry.
+Both commands accept the current checkout or a path even if the registry is invalid. The name in the diagnostic comes from
+the actual hub origin, not a registry alias.
+
+Unlike local `list`, `show` and `discover`, **status queries the configured hub
+over SSH**. Without a channel it runs both summaries, retaining partial results.
+GitHub is not contacted. JSON reports include the exit code and the selected
+sections; a missing comparison has a reason, not zero counts. For the current
+checkout, standalone `status`, `status git` and `status unison` remain available
+without consulting the registry. Append `--path <checkout>` to any of the three
+to inspect another checkout.
+
+The interactive menu always starts at the main menu. Under **Projects**, choose
+**Open current repository**, **Open by path**, or **Registered projects**.
+Opening a checkout is local. Only selecting a workflow status channel queries
+the hub. After a check, select another channel or go back to the same project.
+Registration changes refresh the project menu. **Change project** returns to
+Projects; **Back** or cancel goes up one level. Discovery asks before applying.
+
+### Inspect private synchronization
+
+Run `fudou-ryouho-workflow status unison` from the checkout. It requires a matching
+hub origin, configured `host`, `hubHome` and `unisonRemote`, and existing Unison
+history on both sides. It does not query Git history or GitHub.
+
+```text
+Project: study
+Unison
+  Manifest     Synchronized
+  Files        ↑ 1  ↓ 1  Conflicts: 1
+```
+
+↑ means PC to hub, ↓ hub to PC. These are **proposed actions**, including
+deletions. A directory action may cover multiple files. Conflicts are separate.
+A divergent manifest stops the check before any file preview. The command
+does not show a diff, propagate changes or initialize missing histories.
+
+Exit `0` means a completed inspection, even with conflicts. Exit `2` means
+inspection was blocked or incomplete. Exit `1` means invalid usage, configuration
+or repository context. See [Unison inspection](docs/unison.md#read-only-status)
+for the supported environment and limitations.
+
+### Inspect Git synchronization
+
+Run `fudou-ryouho-workflow status git` inside the checkout. It uses the active
+branch, even when it is not `main`. Configure the CLI host first. The origin
+must point to that host's `projects/<name>/<name>.git` (relative to the SSH
+home, or absolute under the configured `hubHome`).
+
+```text
+Project: study
+Branch: master
+Git
+  PC ↔ Hub      ↑ 1 commit  ↓ 0 commits  Ahead
+  Hub ↔ GitHub  ↑ 0 commits  ↓ 0 commits  Synchronized (last known; GitHub not queried)
+```
+
+↑ counts commits unique to the left side; ↓ counts commits unique to the right.
+Both nonzero means diverged, not a prediction about merge conflicts.
+The second row uses the hub's cached `github/<branch>` only. It may be stale.
+
+The CLI makes one noninteractive SSH query with strict host verification,
+without SSH agent or multiplexed connection reuse. It reads reachable commit
+IDs from the hub, not file contents. It never fetches, updates refs, runs
+Unison or contacts GitHub. Shallow history, unavailable refs or a failed
+query can leave a row incomplete (30 seconds and 16 MiB per process).
+
+Exit codes: `0` both comparisons available, even with pending commits;
+`2` missing or incomplete evidence (other results are retained); `1` invalid
+usage, configuration or repository context. Diagnostics go to stdout.
 
 ## Documentation
 

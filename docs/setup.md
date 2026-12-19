@@ -6,6 +6,10 @@ Commands live in `modules/sync-bare/rules.md` (Setup plan). This explains the de
 
 The setup creates remote state (hub directories, a bare repository, possibly a GitHub repository). The agent presents the entire plan, marks every external-effect step, and stops. One approval then covers the whole plan, including the initial manifest sync, so the owner is not asked step by step. See [authorization.md](authorization.md).
 
+## Detect before planning
+
+The plan must describe reality, so the agent checks both sides before presenting it: GitHub (does the repository exist) and the hub (do the bare repository and `sync` directory already exist, which remotes and branches does the bare have). The hub check is a single read-only SSH probe covered by the trigger phrase; see [authorization.md](authorization.md). Without it the plan can propose steps over existing state; see [edge-cases.md](edge-cases.md) case 10.
+
 ## Case A and Case B
 
 The agent first detects whether the GitHub repository exists.

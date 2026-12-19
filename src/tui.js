@@ -1,3 +1,4 @@
+import { openCheckout } from './projects.js';
 import { loadConfig, SETTING_KEYS } from './config.js';
 import { listSnapshots } from './backup.js';
 import { resolveTarget } from './targets.js';
@@ -134,7 +135,108 @@ export async function runMenu({ ui, run, dir, home }) {
     await exec('Uninstall', purge ? ['uninstall', '--purge'] : ['uninstall']);
   };
 
-  const actions = { install, sync, upgrade, backups, config: configuration, uninstall };
+  const back = { value: 'back', label: 'Back' };
+
+  const statusMenu = async (project) => {
+    for (;;) {
+      const channel = await ui.select({ message: 'Projects / ' + project.name + ' / Workflow status', options: [
+        { value: 'all', label: 'Git and Unison' },
+        { value: 'git', label: 'Git' },
+        { value: 'unison', label: 'Unison' },
+        back,
+      ] });
+      if (!channel || channel === 'back') return;
+      const args = ['status'];
+      if (channel !== 'all') args.push(channel);
+      await exec('Workflow status — ' + project.name, [...args, '--path', project.path]);
+    }
+  };
+
+  const projectMenu = async (project) => {
+    for (;;) {
+      const options = [{ value: 'status', label: 'Workflow status', hint: 'queries the configured hub over SSH' }];
+      if (project.canRegister) options.push({ value: 'add', label: 'Register project' });
+      if (project.enabled !== undefined) {
+        options.push({ value: 'show', label: 'Inspect registration' });
+        options.push(project.enabled ? { value: 'disable', label: 'Disable project' }
+          : { value: 'enable', label: 'Enable project' });
+      }
+      options.push({ value: 'change', label: 'Change project' }, back);
+      const registration = project.unavailable ? 'Registration unavailable'
+        : project.enabled === undefined ? 'Not registered' : project.enabled ? 'Enabled' : 'Disabled';
+      const action = await ui.select({
+        message: 'Projects / ' + project.name + ' · ' + registration + ' · ' + project.path, options,
+      });
+      if (!action || action === 'back' || action === 'change') return action;
+      if (action === 'status') {
+        await statusMenu(project);
+        continue;
+      }
+      const result = await run(['project', action, project.path]);
+      asked('Registration', result);
+      if (!result.code && action !== 'show') {
+        const updated = await run(['project', 'show', project.path, '--json']);
+        if (updated.code) asked('Registration', updated);
+        else project = JSON.parse(updated.text);
+      }
+    }
+  };
+
+  const registered = async () => {
+    for (;;) {
+      const list = await run(['project', 'list', '--json']);
+      if (list.code) return asked('Projects', list);
+      const { projects } = JSON.parse(list.text);
+      if (!projects.length) return ui.show('Projects', 'No projects found.', false);
+      const options = projects.map(p => ({
+        label: p.name, value: p.path, hint: (p.enabled ? '' : 'disabled · ') + p.path,
+      }));
+      const chosen = await ui.select({ message: 'Registered projects', options: [...options, back] });
+      if (!chosen || chosen === 'back') return;
+      const entry = projects.find(p => p.path === chosen);
+      if (await projectMenu(entry) === 'change') return;
+    }
+  };
+
+  const projects = async () => {
+    for (;;) {
+      const action = await ui.select({ message: 'Projects', options: [
+        { value: 'current', label: 'Open current repository' },
+        { value: 'path', label: 'Open by path' },
+        { value: 'list', label: 'Registered projects' },
+        { value: 'add', label: 'Register a checkout' },
+        { value: 'discover', label: 'Discover in a folder' },
+        back,
+      ] });
+      if (!action || action === 'back') return;
+      if (action === 'list') {
+        await registered();
+        continue;
+      }
+      const folder = action === 'current' ? '.' : (await ui.text({
+        message: action === 'discover' ? 'Discovery root' : 'Checkout path', placeholder: '.',
+      }))?.trim();
+      if (!folder) continue;
+      if (action === 'discover') {
+        const args = ['project', 'discover', folder];
+        const result = await run(args);
+        asked('Candidates', result);
+        if (!result.code && await ui.confirm({ message: 'Register candidates and remember this root?', initialValue: false })) {
+          await exec('Projects', [...args, '--apply']);
+        }
+        continue;
+      }
+      if (action === 'add') {
+        const result = await run(['project', 'add', folder]);
+        asked('Registration', result);
+        if (result.code) continue;
+      }
+      try { await projectMenu(openCheckout(dir, folder)); }
+      catch (error) { ui.show('Projects', error.message, true); }
+    }
+  };
+
+  const actions = { install, sync, upgrade, backups, config: configuration, projects, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
@@ -143,6 +245,7 @@ export async function runMenu({ ui, run, dir, home }) {
       { value: 'upgrade', label: 'Check for updates' },
       { value: 'backups', label: 'Backups and restore' },
       { value: 'config', label: 'Configuration' },
+      { value: 'projects', label: 'Projects' },
       { value: 'uninstall', label: 'Uninstall' },
       { value: 'exit', label: 'Exit' },
     ] });

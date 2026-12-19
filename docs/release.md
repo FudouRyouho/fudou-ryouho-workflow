@@ -4,10 +4,10 @@
 
 GitHub tags and releases. There is no npm registry publication: it needs an account and is hard to undo, and the audience today is one person on a few machines.
 
-Install a specific version:
+Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.2.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
 ```
 
 ## Versioning
@@ -30,12 +30,14 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 ## Verified
 
-- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (14 files, 7.9 kB).
+- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (21 files, 16.9 kB).
 - Installing the packed tarball into a temporary prefix creates the `fudou-ryouho-workflow` command, and `install` works from it.
 
-- Installing from the `github:` specifier (v0.1.0, temporary prefix).
-- `upgrade` against the real GitHub API reports v0.1.0 as latest.
+- Installing from the `github:` specifier, both into a temporary prefix and globally (v0.2.0). Installing the printed command over v0.1.0 leaves v0.2.0.
+- On Windows the global command is found from a fresh terminal: npm puts the shim in `%APPDATA%\npm`, which the Node installer already adds to the PATH.
+- `upgrade` against the real GitHub API reports the installed version as the latest.
+- The complete flow, run once for v0.2.0: release branch, pull request, merge commit, pull back to the hub and the PC, annotated tag, GitHub release.
 
 ## Not verified
 
-- The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): it needs a second release.
+- The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.

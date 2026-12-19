@@ -1,3 +1,5 @@
+import { projectCommand } from './projects.js';
+import { runStatus } from './status.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline/promises';
@@ -17,6 +19,12 @@ const HELP = `Run with no arguments in a terminal to open the interactive menu.
 Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
+  fudou-ryouho-workflow project status [name|path] [git|unison] [--json]
+  fudou-ryouho-workflow project list | show <name|path> | add [path] [--name alias]
+  fudou-ryouho-workflow project discover [roots...] [--apply] | enable|disable <name|path>  [--json]
+  fudou-ryouho-workflow status [--path <checkout>]  Combined Git and Unison summary; no sync
+  fudou-ryouho-workflow status unison [--path <checkout>]  Compare manifests and preview private changes; no sync
+  fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
@@ -76,6 +84,15 @@ export async function main(argv, io = {}) {
         return { code, text: lines.join('\n') };
       };
       return await runMenu({ ui, run, dir, home });
+    }
+    if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
+    if (cmd === 'status') {
+      const channel = ['git', 'unison'].includes(rest[0]) ? rest.shift() : undefined;
+      if (rest.length && (rest.length !== 2 || rest[0] !== '--path' || !rest[1] || rest[1].startsWith('--'))) {
+        throw new Error('Usage: fudou-ryouho-workflow status git | status unison | status [--path <checkout>]');
+      }
+      const cwd = rest.length ? path.resolve(rest[1]) : io.cwd;
+      return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log });
     }
     if (cmd === 'sync') {
       const { dryRun } = parse(rest);
@@ -159,7 +176,8 @@ export async function main(argv, io = {}) {
     log(HELP);
     return 1;
   } catch (err) {
-    log(`Error: ${err.message}`);
+    if (cmd === 'project' && rest.includes('--json')) log(JSON.stringify({ error: err.message, code: 1 }));
+    else log('Error: ' + err.message);
     return 1;
   }
 }

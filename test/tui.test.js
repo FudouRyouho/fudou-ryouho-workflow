@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,7 +60,7 @@ test('with a terminal, the menu opens and Exit ends it with code 0', async () =>
     assert.equal(code, 0);
     assert.equal(ui.seen[0].kind, 'intro');
     const menuPrompt = ui.seen.find((p) => p.kind === 'select');
-    assert.deepEqual(menuPrompt.options, ['install', 'sync', 'upgrade', 'backups', 'config', 'uninstall', 'exit']);
+    assert.deepEqual(menuPrompt.options, ['install', 'sync', 'upgrade', 'backups', 'config', 'projects', 'uninstall', 'exit']);
     assert.ok(ui.seen.some((p) => p.kind === 'outro'));
   } finally { s.rm(); }
 });
@@ -249,4 +250,87 @@ test('the config "change a value" prompt uses the same friendly validation', asy
     assert.equal(prompts[1].validate('0'), 'Enter a whole number, 1 or more.');
     assert.equal(prompts[1].validate('5'), undefined);
   } finally { s.rm(); }
+});
+
+test('Projects menu delegates listing to the registry without requiring installation', async () => {
+  const s = sandbox();
+  try {
+    const { code, ui } = await s.menu(['projects', 'list', 'back', 'exit']);
+    assert.equal(code, 0);
+    assert.equal(ui.shown[0].text, 'No projects found.');
+    assert.equal(ui.shown[0].isError, false);
+  } finally { s.rm(); }
+});
+
+test('Projects discovery declines without creating a registry', async () => {
+  const s = sandbox();
+  try {
+    const { ui } = await s.menu(['projects', 'discover', s.root, false, 'back', 'exit']);
+    assert.equal(ui.shown[0].title, 'Candidates');
+    assert.equal(ui.shown[0].isError, false);
+    assert.equal(ui.seen.some(prompt => prompt.kind === 'confirm'), true);
+    assert.equal(fs.existsSync(path.join(s.data, 'projects.json')), false);
+  } finally { s.rm(); }
+});
+
+function checkout(s) {
+  const folder = path.join(s.root, 'study');
+  execFileSync('git', ['init', '-q', '-b', 'main', folder]);
+  execFileSync('git', ['-C', folder, 'remote', 'add', 'origin', 'u@h:projects/study/study.git']);
+  return fs.realpathSync(folder);
+}
+
+test('Projects keeps the current checkout through status errors, channel changes and cancellation', async t => {
+  const s = sandbox();
+  const folder = checkout(s);
+  const previous = process.cwd();
+  process.chdir(folder);
+  t.after(() => { process.chdir(previous); s.rm(); });
+  s.mk('data/projects.json', '{invalid');
+  const { ui, code } = await s.menu(['projects', 'current', 'status', 'git', 'unison', null, null, null, 'exit']);
+  assert.equal(code, 0);
+  assert.equal(ui.left(), 0);
+  assert.equal(ui.seen[1].message, 'What do you want to do?');
+  assert.equal(ui.seen.filter(p => p.message.endsWith('/ Workflow status')).length, 3);
+  assert.equal(ui.seen.filter(p => p.message.includes(folder)).length, 2);
+  assert.equal(ui.shown.length, 2);
+  assert.match(ui.shown[0].text, /status git/);
+  assert.match(ui.shown[1].text, /status unison/);
+  assert.equal(fs.readFileSync(path.join(s.data, 'projects.json'), 'utf8'), '{invalid');
+});
+
+test('Projects refreshes registration in place and can reopen by registered path', async t => {
+  const s = sandbox();
+  t.after(s.rm);
+  const folder = checkout(s);
+  const { ui, code } = await s.menu(['projects', 'path', folder, 'add', 'disable', 'enable',
+    'change', 'list', folder, 'show', 'back', 'back', 'back', 'exit']);
+  assert.equal(code, 0);
+  assert.equal(ui.left(), 0);
+  const screens = ui.seen.filter(p => p.message.includes(folder));
+  assert.deepEqual(screens.map(p => p.options.includes('disable')), [false, true, false, true, true, true]);
+  assert.ok(screens[0].options.includes('add'));
+  assert.ok(screens[2].options.includes('enable'));
+  assert.equal(ui.shown.some(p => p.isError), false);
+  assert.match(ui.shown.at(-1).text, /study/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.data, 'projects.json'))).projects[0].enabled, true);
+});
+
+test('opening a checkout is local and successful status checks stay in the same menu', async t => {
+  const s = sandbox();
+  t.after(s.rm);
+  const folder = checkout(s);
+  s.mk('data/config.json', JSON.stringify({ values: {
+    host: 'u@h', hubHome: '~', unisonRemote: '/bin/unison',
+  }, targets: [] }));
+  let calls = 0;
+  const io = { statusSSH: () => { calls++; return 'missing'; } };
+  await s.menu(['projects', 'path', folder, 'status', 'back', 'back', 'back', 'exit'], io);
+  assert.equal(calls, 0);
+  const { ui } = await s.menu(['projects', 'path', folder, 'status', 'git', 'all',
+    'back', 'back', 'back', 'exit'], io);
+  assert.equal(calls, 2);
+  assert.match(ui.shown[0].text, /Branch: main/);
+  assert.match(ui.shown[1].text, /Unison/);
+  assert.equal(fs.existsSync(path.join(s.data, 'projects.json')), false);
 });
