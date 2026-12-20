@@ -9,6 +9,7 @@ export async function createClackUi() {
     intro: (title) => p.intro(title),
     outro: (text) => p.outro(text),
     select: async (opts) => orNull(await p.select(opts)),
+    multiselect: async (opts) => orNull(await p.multiselect(opts)),
     confirm: async (opts) => orNull(await p.confirm(opts)),
     text: async (opts) => orNull(await p.text(opts)),
     show: (title, text, isError) => (isError ? p.log.error(text) : p.note(text, title)),

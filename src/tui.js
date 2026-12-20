@@ -236,13 +236,29 @@ export async function runMenu({ ui, run, dir, home }) {
     }
   };
 
-  const actions = { install, sync, upgrade, backups, config: configuration, projects, uninstall };
+  const doctor = async () => {
+    await exec('Engram', ['doctor','engram']);
+    for (;;) {
+      const action = await ui.select({ message:'Doctor — Engram', options:[
+        {value:'fix',label:'Review fixes'},
+        {value:'remote',label:'Check remote (HTTP and SSH)'},
+        {value:'again',label:'Run again'},
+        {value:'back',label:'Back'},
+      ] });
+      if (!action || action === 'back') return;
+      const args = ['doctor','engram'];
+      if (action !== 'again') args.push('--' + action);
+      asked('Engram', await run(args,ui));
+    }
+  };
+  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
       { value: 'install', label: 'Install / reconfigure' },
       { value: 'sync', label: 'Sync the rules' },
       { value: 'upgrade', label: 'Check for updates' },
+      { value: 'doctor', label: 'Doctor' },
       { value: 'backups', label: 'Backups and restore' },
       { value: 'config', label: 'Configuration' },
       { value: 'projects', label: 'Projects' },
