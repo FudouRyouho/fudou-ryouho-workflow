@@ -61,4 +61,6 @@ CLI 0.2.0 (Linux, CachyOS, Node 26, Unison 2.54.0):
 
 ## Remote Engram (unreleased)
 
-Windows: verified an isolated npm tarball installation outside the checkout with synthetic Codex and Claude settings, cancellation, combined repair, no-op second run and full restore. Scripted TUI tested separately. The installed Engram 3.7.2 resolver identified the real checkout. MCP handshake tested with simulated streams. Real packaged SSH/HTTP and post-restart client verification are pending.
+Windows: verified an isolated npm tarball installation outside the checkout with synthetic Codex and Claude settings, cancellation, combined repair, no-op second run and full restore. Scripted TUI tested separately. The installed Engram 3.7.2 resolver identified the real checkout.
+
+The packaged doctor passed the real HTTP health check and SSH MCP identity probe. Running each generated Codex and Claude command over stdio returned the expected project via `process_override`. This verifies the launcher, not client startup or hook registration. No real agent settings were changed.
