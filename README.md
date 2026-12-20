@@ -55,7 +55,7 @@ fudou-ryouho-workflow upgrade
 | Command | What it does |
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
-| `project status [name or path] [git or unison]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
+| `project status [name or path] [git, unison or engram]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
 | `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
 | `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
 | `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
@@ -106,6 +106,7 @@ machine-readable results without remote URLs.
 fudou-ryouho-workflow project status study
 fudou-ryouho-workflow project status study git
 fudou-ryouho-workflow project status study unison --json
+fudou-ryouho-workflow project status study engram
 fudou-ryouho-workflow project status ./another-checkout
 fudou-ryouho-workflow status git --path ./another-checkout
 ```
@@ -118,7 +119,10 @@ the actual hub origin, not a registry alias.
 
 Unlike local `list`, `show` and `discover`, **status queries the configured hub
 over SSH**. Without a channel it runs both summaries, retaining partial results.
-GitHub is not contacted. JSON reports include the exit code and the selected
+GitHub is not contacted. The `engram` channel is local: it only reports whether
+the checkout has a verified Engram identity (a git remote or an Engram config),
+without SSH or HTTP; use `doctor engram --remote` to test connectivity. A
+configured remote Engram adds this section to the default view. JSON reports include the exit code and the selected
 sections; a missing comparison has a reason, not zero counts. For the current
 checkout, standalone `status`, `status git` and `status unison` remain available
 without consulting the registry. Append `--path <checkout>` to any of the three

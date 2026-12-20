@@ -143,9 +143,14 @@ export async function runMenu({ ui, run, dir, home }) {
         { value: 'all', label: 'Git and Unison' },
         { value: 'git', label: 'Git' },
         { value: 'unison', label: 'Unison' },
+        { value: 'engram', label: 'Engram identity' },
         back,
       ] });
       if (!channel || channel === 'back') return;
+      if (channel === 'engram') {
+        await exec('Engram identity — ' + project.name, ['project', 'status', project.path, 'engram']);
+        continue;
+      }
       const args = ['status'];
       if (channel !== 'all') args.push(channel);
       await exec('Workflow status — ' + project.name, [...args, '--path', project.path]);
