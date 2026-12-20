@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { configPath, loadConfig, saveConfig, SETTING_KEYS, validateSetting } from './config.js';
+import { configPath, loadConfig, saveConfig, setting, SETTING_KEYS, validateSetting } from './config.js';
 import { resolveTarget } from './targets.js';
 import { resolveKeep } from './backup.js';
 
@@ -16,7 +16,7 @@ export function configCommand(args, { dir, log }) {
   if (sub === 'get' && rest.length === 1) {
     const [key] = rest;
     if (!SETTING_KEYS.includes(key)) { log(`Error: Unknown key "${key}". Keys: ${SETTING_KEYS.join(', ')}.`); return 1; }
-    const value = key === 'backupKeep' ? resolveKeep(config) : config.values[key];
+    const value = key === 'backupKeep' ? resolveKeep(config) : setting(config, key);
     if (value === undefined) { log(`"${key}" is not set.`); return 1; }
     log(String(value));
     return 0;
@@ -25,10 +25,11 @@ export function configCommand(args, { dir, log }) {
     const [key, raw] = rest;
     const value = validateSetting(key, raw);
     if (key === 'backupKeep') config.backupKeep = value;
+    else if (key.startsWith('engram.')) (config.engram ??= {})[key.slice(7)] = value;
     else config.values[key] = value;
     saveConfig(dir, config);
     log(`${key} = ${value}`);
-    log('Run "sync" to apply it to the targets.');
+    log(key.startsWith('engram.') ? 'Run "doctor engram" to check integrations.' : 'Run "sync" to apply it to the targets.');
     return 0;
   }
   return null;

@@ -1,5 +1,5 @@
 import { openCheckout } from './projects.js';
-import { loadConfig, SETTING_KEYS } from './config.js';
+import { loadConfig, setting, SETTING_KEYS } from './config.js';
 import { listSnapshots } from './backup.js';
 import { resolveTarget } from './targets.js';
 
@@ -121,7 +121,7 @@ export async function runMenu({ ui, run, dir, home }) {
     const key = await ui.select({ message: 'Which value?', options: SETTING_KEYS.map((k) => ({ value: k, label: k })) });
     if (!key) return undefined;
     const current = config();
-    const value = await ui.text({ message: `New value for ${key}`, placeholder: EXAMPLES[key], initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : current?.values?.[key] ?? ''), validate: friendly(key) });
+    const value = await ui.text({ message: `New value for ${key}`, placeholder: EXAMPLES[key], initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : setting(current, key) ?? ''), validate: friendly(key) });
     return value === null ? undefined : exec('Configuration', ['config', 'set', key, value]);
   };
 

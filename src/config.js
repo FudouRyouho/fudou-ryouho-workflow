@@ -4,7 +4,11 @@ import path from 'node:path';
 import { VALUE_KEYS } from './render.js';
 
 export const CONFIG_VERSION = 1;
-export const SETTING_KEYS = [...VALUE_KEYS, 'backupKeep'];
+export const SETTING_KEYS = [...VALUE_KEYS, 'backupKeep', 'engram.mode', 'engram.remoteBinary', 'engram.httpEndpoint'];
+
+export function setting(config, key) {
+  return key.startsWith('engram.') ? config?.engram?.[key.slice(7)] : config?.values?.[key];
+}
 
 export function dataDir(env, home = os.homedir()) {
   return env.FUDOU_RYOUHO_WORKFLOW_HOME || path.join(home, '.fudou-ryouho-workflow');
@@ -16,6 +20,15 @@ export const configPath = (dir) => path.join(dir, 'config.json');
 export function validateSetting(key, raw) {
   if (!SETTING_KEYS.includes(key)) throw new Error(`Unknown key "${key}". Keys: ${SETTING_KEYS.join(', ')}.`);
   const value = typeof raw === 'string' ? raw.trim() : raw;
+  if (key === 'engram.mode' && !['remote', 'off'].includes(value)) throw new Error('Use remote or off.');
+  if (key === 'engram.remoteBinary' && (typeof value !== 'string' || !/^\/[\w./-]+$/.test(value))) {
+    throw new Error('Expected an absolute POSIX executable path without spaces.');
+  }
+  if (key === 'engram.httpEndpoint') {
+    if (typeof value !== 'string' || !/^https?:\/\/[\w.-]+(:\d+)?\/?$/.test(value) || !URL.canParse(value)) {
+      throw new Error('Expected HTTP(S) origin without credentials.');
+    }
+  }
   if (key === 'backupKeep') {
     const n = typeof value === 'number' ? value : /^\d+$/.test(value) ? Number(value) : NaN;
     if (!Number.isInteger(n) || n < 1) throw new Error('Invalid "backupKeep": it must be an integer >= 1.');
