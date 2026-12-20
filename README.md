@@ -203,4 +203,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Remote Engram (v0.4.0)
 
-Run `fudou-ryouho-workflow doctor` for local diagnostics. Use `doctor engram --remote` for explicit HTTP/SSH checks, or `doctor engram --fix` to review and repair selected Codex and Claude MCP entries. The interactive menu offers the same flow under Doctor. Selection is per run, independent of Markdown targets. Pi is diagnostic-only. See [configuration and recovery](docs/engram.md).
+Run `fudou-ryouho-workflow doctor` for local diagnostics. Use `doctor engram --project <name or path>` or `--projects` to check the Engram identity of one or every registered project (local only), `doctor engram --remote` for explicit HTTP/SSH checks, or `doctor engram --fix` to review and repair selected Codex and Claude MCP entries. The interactive menu offers the same flow under Doctor. Selection is per run, independent of Markdown targets. Pi is diagnostic-only. See [configuration and recovery](docs/engram.md).

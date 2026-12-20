@@ -1,6 +1,6 @@
 # Flow: Engram diagnosis
 
-Commands: `doctor [engram [--remote|--fix]]`, and the launcher that agents run.
+Commands: `doctor [engram [--remote|--fix|--projects|--project <name|path>]]`, and the launcher that agents run.
 Modules: `doctor.js`, `engram-agents.js`, `engram-launcher.js`, `status-engram.js`,
 `config.js`, `backup.js`. User guide: [engram.md](../engram.md). Back to the
 [architecture map](../architecture.md).
@@ -18,6 +18,7 @@ directory, so the client resolves the project identity and passes `--project`.
 | Consumer | Where | Purpose |
 |---|---|---|
 | `statusEngram` | `project status ... engram` | Report the identity of a checkout. |
+| `checkProjects` | `doctor engram --project`, `--projects` | One row per project, from the registry or a selector. |
 | `probeRemote` | `doctor --remote` | Build the SSH probe for the current directory. |
 | launcher process | agent start | Choose `--project` for the remote server. |
 
@@ -32,12 +33,12 @@ flowchart TD
   val --> want["Desired entry:<br/>node + engram-launcher.js + config.json"]
   want --> rows["Print tools: engram, jq, ssh<br/>inspectAgents: codex, claude, pi"]
   rows --> extra{"Any argument?"}
-  extra -- yes --> note["Print the repository-identity pointer<br/>and Session hook: unknown"]
+  extra -- yes --> note["Projects section (--project, --projects)<br/>or the repository-identity pointer;<br/>then Session hook: unknown"]
   extra -- no --> flag
   note --> flag{"Second argument"}
   flag -- "--remote" --> remote["HTTP /health<br/>probeRemote over SSH"]
   flag -- "--fix" --> fix["repair"]
-  flag -- "none" --> none(["Remote checks: skipped"])
+  flag -- "none, --project, --projects" --> none(["Remote checks: skipped"])
 ```
 
 Agent rows (`engram-agents.js`):

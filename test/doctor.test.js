@@ -11,10 +11,10 @@ function fixture(t) {
   const file = path.join(home, 'config.json');
   const config = { values: { host:'user@host', hubHome:'/home/user' }, targets:[] };
   fs.writeFileSync(file, JSON.stringify(config));
-  const run = async (argv, answers = [], ui) => {
+  const run = async (argv, answers = [], ui, extra = {}) => {
     const logs = [];
     const code = await main(argv, { home, env:{ FUDOU_RYOUHO_WORKFLOW_HOME:home, PATH:'' },
-      log:s=>logs.push(s), ask:async()=>answers.shift(), interactive:!!ui, ui });
+      log:s=>logs.push(s), ask:async()=>answers.shift(), interactive:!!ui, ui, ...extra });
     return { code, text:logs.join('\n') };
   };
   return {home, file, config, run};
@@ -107,7 +107,7 @@ test('doctor stays global: no repository identity, it points to project status',
   const { code, text } = await run(['doctor', 'engram']);
   assert.equal(code, 0, text);
   assert.doesNotMatch(text, /^Project:/m);
-  assert.match(text, /project status \[name\|path\] engram/);
+  assert.match(text, /doctor engram --projects/);
   assert.match(text, /Session hook: unknown/);
   assert.match(text, /Remote checks: skipped/);
 });
@@ -137,4 +137,74 @@ test('unconfigured or off Engram says what is missing and how to set it', async 
   assert.equal(off.code, 0, off.text);
   assert.match(off.text, /^Engram: off \(checks skipped\)\./m);
   assert.ok(off.text.includes(bin + ' engram.mode remote'), off.text);
+});
+
+function projectsFixture(t) {
+  const fx = fixture(t);
+  fx.config.engram = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
+  fs.writeFileSync(fx.file, JSON.stringify(fx.config));
+  const folder = name => { const p = path.join(fx.home, name); fs.mkdirSync(p); return p; };
+  const register = projects => fs.writeFileSync(path.join(fx.home, 'projects.json'), JSON.stringify({ roots: [], projects }));
+  return { ...fx, folder, register };
+}
+
+test('doctor --projects reports every registered project and never repairs', async t => {
+  const { home, folder, register, run } = projectsFixture(t);
+  const asked = [];
+  const seen = [];
+  const identity = cwd => { seen.push(cwd); if (cwd.endsWith('loose')) throw new Error('no identity'); return 'study'; };
+  register([
+    { name: 'study', path: folder('study'), enabled: true },
+    { name: 'loose', path: folder('loose'), enabled: true },
+    { name: 'paused', path: folder('paused'), enabled: false },
+    { name: 'gone', path: path.join(home, 'gone'), enabled: true },
+  ]);
+  const { code, text } = await run(['doctor', 'engram', '--projects'], [], undefined, { identity });
+  assert.equal(code, 0, text);
+  assert.match(text, /^Projects$/m);
+  assert.match(text, /^ {2}study: ok — Engram project study$/m);
+  assert.match(text, /^ {2}loose: issue — Not verified/m);
+  assert.match(text, /^ {2}paused: skipped — Disabled$/m);
+  assert.match(text, /^ {2}gone: issue — Path missing$/m);
+  assert.equal(seen.some(cwd => cwd.endsWith('paused') || cwd.endsWith('gone')), false);
+  assert.equal(asked.length, 0);
+  assert.equal(fs.existsSync(path.join(home, 'backups')), false);
+});
+
+test('doctor --project checks one project by name or by path', async t => {
+  const { folder, register, run } = projectsFixture(t);
+  const study = folder('study');
+  const other = folder('other');
+  register([{ name: 'study', path: study, enabled: true }]);
+  const seen = [];
+  const identity = cwd => { seen.push(cwd); return 'verified'; };
+  const byName = await run(['doctor', 'engram', '--project', 'study'], [], undefined, { identity });
+  assert.match(byName.text, /^ {2}study: ok — Engram project verified$/m);
+  const byPath = await run(['doctor', 'engram', '--project', other], [], undefined, { identity });
+  assert.equal(byPath.code, 0, byPath.text);
+  assert.deepEqual(seen, [study, other]);
+  assert.equal(byPath.text.includes(other + ': ok'), true);
+});
+
+test('doctor project scopes reject unknown, disabled and mixed requests', async t => {
+  const { folder, register, run } = projectsFixture(t);
+  register([{ name: 'paused', path: folder('paused'), enabled: false }]);
+  const identity = () => { throw new Error('must not run'); };
+  const none = await run(['doctor', 'engram', '--projects'], [], undefined, { identity });
+  assert.match(none.text, /^Projects$/m);
+  assert.match(none.text, /paused: skipped — Disabled/);
+  assert.match((await run(['doctor', 'engram', '--project', 'nope'], [], undefined, { identity })).text, /Project not registered/);
+  assert.match((await run(['doctor', 'engram', '--project', 'paused'], [], undefined, { identity })).text, /disabled/i);
+  for (const argv of [['--project'], ['--projects', '--fix'], ['--project', 'a', 'b'], ['--projects', '--remote']]) {
+    const result = await run(['doctor', 'engram', ...argv], [], undefined, { identity });
+    assert.equal(result.code, 1, argv.join(' '));
+    assert.match(result.text, /Usage: doctor/);
+  }
+});
+
+test('doctor --projects with an empty registry says so', async t => {
+  const { run } = projectsFixture(t);
+  const { code, text } = await run(['doctor', 'engram', '--projects'], [], undefined, { identity: () => 'x' });
+  assert.equal(code, 0, text);
+  assert.match(text, /No registered projects/);
 });

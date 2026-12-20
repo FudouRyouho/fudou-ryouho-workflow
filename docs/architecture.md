@@ -41,7 +41,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js` | Registry and `project status`. |
-| `doctor` | `doctor.js` | Engram diagnosis and repair. |
+| `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
 flowchart LR
@@ -77,8 +77,9 @@ flowchart LR
 
 Imports flow down the layers. Same-layer imports are limited to these:
 `projects.js` uses `status.js`, `uninstall.js` uses `sync.js` (module ids),
-`status-git.js` and `status-unison.js` use `status-common.js`, and
-`status-engram.js` uses `engram-launcher.js`.
+`status-git.js` and `status-unison.js` use `status-common.js`,
+`status-engram.js` uses `engram-launcher.js`, and `engram-projects.js` uses
+`registry.js` and `engram-launcher.js`.
 
 ```mermaid
 flowchart TB
@@ -105,6 +106,8 @@ flowchart TB
     targets["targets.js"]
     backup["backup.js"]
     statuscommon["status-common.js"]
+    registry["registry.js"]
+    engramprojects["engram-projects.js"]
     statusgit["status-git.js"]
     statusunison["status-unison.js"]
     statusengram["status-engram.js"]
@@ -130,8 +133,8 @@ flowchart TB
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `backup`, `markers`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
-| `doctor.js` | Commands | Engram diagnosis and confirmed repair. | `backup`, `config`, `engram-agents`, `engram-launcher`, `version` |
-| `projects.js` | Commands | Project registry and `project status` selection. | `config`, `status`, `status-common` |
+| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `version` |
+| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `status-engram`, `status-git`, `status-unison` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
@@ -141,6 +144,8 @@ flowchart TB
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `status-engram.js` | Services | Verified Engram identity of a checkout (local). | `engram-launcher` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
+| `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `status-common` |
+| `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config` |
 | `config.js` | Foundation | Data directory, settings validation, load and save. | `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
@@ -172,6 +177,7 @@ flowchart LR
   doctorfix -- writes --> bak
   cfg -.-> status([status, doctor, launcher])
   reg -.-> project
+  reg -.-> doctorcheck
   mcp -.-> doctorcheck([doctor])
 
   status --> hub(["Hub over SSH"])

@@ -10,7 +10,8 @@ the state of a checkout's workflow without changing anything.
 
 ## Registry
 
-`projects.json` lives in the data directory, is separate from `config.json`, and
+`projects.json` lives in the data directory (read and written by `registry.js`, which
+`doctor` also uses), is separate from `config.json`, and
 is written atomically. A project is a Git checkout; no remote or manifest is
 required to register it. An invalid registry is never replaced silently.
 
