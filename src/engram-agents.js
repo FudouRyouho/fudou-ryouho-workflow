@@ -34,6 +34,15 @@ function editToml(text, desired, exists) {
   return lines.join(nl);
 }
 
+// An FRW launcher entry: node <install>/src/engram-launcher.js <dir>/config.json.
+// Returns the launcher path so another installation is recognized, not replaced.
+function launcherOf({command,args}) {
+  if (path.win32.basename(command ?? '').toLowerCase().replace(/\.exe$/,'') !== 'node') return;
+  if (!Array.isArray(args) || args.length !== 2 || !args.every(x => typeof x === 'string')) return;
+  const [script,config] = args;
+  return path.win32.basename(script) === 'engram-launcher.js' && path.win32.basename(config) === 'config.json' ? script : undefined;
+}
+
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 
 function inspect(name, file, config, desired) {
@@ -54,16 +63,20 @@ function inspect(name, file, config, desired) {
     if (!object(data) || (key in data && !object(data[key]))) throw new Error();
     const servers = data[key] ??= toml ? Object.create(null) : {};
     const entry = servers.engram;
+    let detail = entry ? 'Replace known transport' : 'Add Engram MCP';
     if (entry !== undefined) {
       if (!object(entry) || 'url' in entry || (entry.type && entry.type !== 'stdio')) throw new Error();
       if (entry.enabled === false) return row('skipped', 'Engram MCP disabled');
       if (entry.command === desired.command && equal(entry.args,desired.args)) return row('ok','Launcher configured');
-      if (!known(entry,config)) return row('unknown','Custom MCP preserved');
+      const other = launcherOf(entry);
+      if (other && fs.existsSync(other)) return row('ok','Launcher configured (other installation: ' + other + ')');
+      if (other) detail = 'Launcher missing: replace';
+      else if (!known(entry,config)) return row('unknown','Custom MCP preserved');
     }
     servers.engram = Object.assign(entry ?? (toml ? Object.create(null) : {}), desired);
     const after = toml ? editToml(before,desired,!!entry) : JSON.stringify(data,null,2) + '\n';
     if (!equal(decode(after),data)) throw new Error();
-    return { ...row('issue',entry ? 'Replace known transport' : 'Add Engram MCP'), before, after };
+    return { ...row('issue',detail), before, after };
   } catch {
     return row('unknown','Malformed or unsupported configuration; preserved');
   }

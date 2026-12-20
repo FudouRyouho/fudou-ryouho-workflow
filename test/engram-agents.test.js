@@ -46,3 +46,31 @@ test('preview only known entries, preserve options and skip missing files', t =>
   fs.appendFileSync(file,'broken = [');
   assert.equal(inspect()[0].status,'unknown');
 });
+
+test('recognizes a launcher from another FRW installation and flags a missing one', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-agents-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const other = path.join(home, 'other-install', 'src', 'engram-launcher.js');
+  fs.mkdirSync(path.dirname(other), { recursive: true });
+  fs.writeFileSync(other, '');
+  const file = path.join(home, '.claude.json');
+  const write = launcher => fs.writeFileSync(file, JSON.stringify({
+    mcpServers: { engram: { command: 'node', args: [launcher, path.join(home, 'config.json')] } },
+  }));
+  const inspect = () => inspectAgents({
+    home, env: {}, config: {},
+    desired: { command: 'node', args: [path.join(home, 'mine', 'src', 'engram-launcher.js'), path.join(home, 'config.json')] },
+  })[1];
+
+  write(other);
+  const present = inspect();
+  assert.equal(present.status, 'ok');
+  assert.match(present.detail, /other installation/);
+  assert.equal(present.after, undefined);
+
+  fs.rmSync(other);
+  const missing = inspect();
+  assert.equal(missing.status, 'issue');
+  assert.match(missing.detail, /missing/i);
+  assert.match(missing.after, /mine/);
+});
