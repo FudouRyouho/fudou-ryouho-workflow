@@ -277,7 +277,7 @@ function checkout(s) {
   const folder = path.join(s.root, 'study');
   execFileSync('git', ['init', '-q', '-b', 'main', folder]);
   execFileSync('git', ['-C', folder, 'remote', 'add', 'origin', 'u@h:projects/study/study.git']);
-  return fs.realpathSync(folder);
+  return fs.realpathSync.native(folder);
 }
 
 test('Projects keeps the current checkout through status errors, channel changes and cancellation', async t => {
