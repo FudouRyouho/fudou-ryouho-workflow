@@ -1,0 +1,97 @@
+import { spawn, spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './config.js';
+
+const validProject = s => typeof s === 'string' && /^[a-z0-9][a-z0-9_.-]*$/.test(s) && s !== 'unknown';
+const absolute = s => typeof s === 'string' && /^\/(?:[\w.-]+\/)*[\w.-]+$/.test(s);
+
+export function resolveIdentity(cwd, env = process.env, run = spawnSync) {
+  const result = run('engram', ['hook', 'resolve-hook-project'], {
+    input: JSON.stringify({ cwd }), cwd, env, encoding: 'utf8', timeout: 10000, windowsHide: true,
+  });
+  if (result.status === 0) {
+    let data;
+    try { data = JSON.parse(result.stdout); } catch { /* No verified identity. */ }
+    if (validProject(data?.project) && ['git_remote','config'].includes(data.project_source)) return data.project;
+  }
+  throw new Error('No verified Engram identity; refusing remote connection.');
+}
+
+export function remoteArgs(config, project) {
+  const { host, hubHome } = config.values ?? {};
+  const bin = config.engram?.remoteBinary;
+  if (typeof host !== 'string' || !/^[\w][\w.@:-]*$/.test(host) || !absolute(bin) ||
+      !absolute(hubHome) || !validProject(project)) throw new Error('Invalid remote Engram settings.');
+  const command = 'exec env ENGRAM_DATA_DIR=' + hubHome + '/.engram ENGRAM_CLOUD_AUTOSYNC=0 ' +
+    bin + ' mcp --tools=agent --project ' + project;
+  return ['-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=8',host,command];
+}
+
+// One read-only MCP request. Never log remote output or create a session.
+export function readProject(args, cwd, env, start = spawn) {
+  return new Promise((resolve, reject) => {
+    const child = start('ssh', args, { env, windowsHide:true, stdio:['pipe','pipe','ignore'] });
+    const timer = setTimeout(() => finish(), 15000);
+    let buffer = '', initialized = false, done = false;
+    function finish(project) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      child.kill();
+      if (project) resolve(project);
+      else reject(new Error('Remote MCP verification unavailable.'));
+    }
+    function send(message) {
+      child.stdin.write(JSON.stringify({jsonrpc:'2.0', ...message}) + '\n');
+    }
+    child.once('error', () => finish());
+    child.once('close', () => finish());
+    child.stdin.on('error', () => finish());
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      if (done) return;
+      buffer += chunk;
+      if (buffer.length > 1024 * 1024) return finish();
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      try {
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const {id, result, error} = JSON.parse(line);
+          if (error || result?.isError) return finish();
+          if (id === 1 && !initialized && result?.protocolVersion) {
+            initialized = true;
+            send({method:'notifications/initialized'});
+            send({id:2,method:'tools/call',params:{name:'mem_current_project',arguments:{cwd}}});
+          } else if (id === 2 && initialized) {
+            const data = JSON.parse(result.content[0].text);
+            return finish(data.project_source === 'process_override' ? data.project : undefined);
+          }
+        }
+      } catch { finish(); }
+    });
+    send({id:1,method:'initialize',params:{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'frw',version:'1'}}});
+  });
+}
+
+export async function probeRemote(config, cwd, env = process.env, run = spawnSync, call = readProject) {
+  const project = resolveIdentity(cwd, env, run);
+  const found = await call(remoteArgs(config, project), cwd, env);
+  if (found !== project) throw new Error('Remote identity mismatch.');
+  return project;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const config = loadConfig(path.dirname(process.argv[2]));
+    if (config?.engram?.mode !== 'remote') throw new Error();
+    const args = remoteArgs(config, resolveIdentity(process.cwd()));
+    const child = spawn('ssh', args, { stdio:'inherit', windowsHide:true });
+    child.on('error', () => { process.exitCode = 1; });
+    child.on('exit', code => { process.exitCode = code ?? 1; });
+  } catch {
+    process.stderr.write('Engram launcher: verify configuration and repository identity.\n');
+    process.exitCode = 2;
+  }
+}
