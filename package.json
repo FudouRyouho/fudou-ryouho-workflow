@@ -9,7 +9,7 @@
     "fudou-ryouho-workflow": "bin/fudou-ryouho-workflow.js"
   },
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22"
   },
   "files": [
     "bin",

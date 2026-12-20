@@ -71,7 +71,7 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
-Tests: `npm test` (Node 20.12+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
+Tests: `npm test` (Node 22+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
 
 ### Manage local projects
 
