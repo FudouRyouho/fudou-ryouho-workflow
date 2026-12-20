@@ -18,10 +18,12 @@ endpoint. FRW does not install tools, persist credentials or set ENGRAM_URL.
     fudou-ryouho-workflow doctor engram
     fudou-ryouho-workflow doctor engram --remote
 
-The first two commands stay local. The detailed check runs the installed
-Engram hook resolver in the current directory. A missing, disabled or
-unconfigured integration is not a request to install one. Checks report
-ok, issue, skipped or unknown. Exit 0 means the command ran, not that all
+The first two commands stay local and global: they inspect user configuration
+and tools, never a repository. To check whether a checkout has a verified
+Engram identity, run `project status [name|path] engram`. Only --remote
+resolves the identity of the current directory, to build its SSH probe.
+A missing, disabled or unconfigured integration is not a request to install
+one. Checks report ok, issue, skipped or unknown. Exit 0 means the command ran, not that all
 checks passed. An invalid command, incomplete remote settings or a failed
 repair returns 1.
 

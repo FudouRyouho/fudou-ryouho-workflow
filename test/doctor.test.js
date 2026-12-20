@@ -99,3 +99,15 @@ test('changed files invalidate the confirmed plan before any backup', async t =>
   assert.equal(fs.readFileSync(target,'utf8'),'{"external":true}');
   assert.ok(!fs.existsSync(path.join(home,'backups')));
 });
+
+test('doctor stays global: no repository identity, it points to project status', async t => {
+  const { file, config, run } = fixture(t);
+  config.engram = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
+  fs.writeFileSync(file, JSON.stringify(config));
+  const { code, text } = await run(['doctor', 'engram']);
+  assert.equal(code, 0, text);
+  assert.doesNotMatch(text, /^Project:/m);
+  assert.match(text, /project status \[name\|path\] engram/);
+  assert.match(text, /Session hook: unknown/);
+  assert.match(text, /Remote checks: skipped/);
+});

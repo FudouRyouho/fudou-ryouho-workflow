@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { loadConfig, configPath, validateSetting } from './config.js';
 import { inspectAgents } from './engram-agents.js';
-import { resolveIdentity, remoteArgs, probeRemote } from './engram-launcher.js';
+import { remoteArgs, probeRemote } from './engram-launcher.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { cliVersion } from './version.js';
 
@@ -109,7 +109,7 @@ export async function doctor(args, io) {
   }
   for (const row of rows) log(row.name + ': ' + row.status + ' — ' + row.detail);
   if (args.length) {
-    try { log('Project: ' + resolveIdentity(cwd,env)); } catch { log('Project: unknown'); }
+    log('Repository identity: run "project status [name|path] engram"');
     log('Session hook: unknown (requires host confirmation)');
   }
   if (args[1] === '--remote') await remoteChecks(config,{...io,cwd});
