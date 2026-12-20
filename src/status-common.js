@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { SSH_ISOLATED } from './ssh-options.js';
 
 const limits = { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024, stdio: 'pipe' };
 
@@ -44,8 +45,7 @@ export function currentProject(host, hubHome, channel, cwd) {
   return { name, branch: branch?.slice('refs/heads/'.length), repo: exact ? absolute : repo };
 }
 
-export const sshOptions = ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
-  '-o', 'ConnectTimeout=8', '-o', 'ControlPath=none', '-o', 'IdentityAgent=none'];
+export const sshOptions = SSH_ISOLATED;
 
 export function ssh(host, input) {
   return execFileSync('ssh', [...sshOptions, '--', host, 'sh -s'], { ...limits, input });

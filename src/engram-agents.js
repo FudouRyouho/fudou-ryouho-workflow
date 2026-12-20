@@ -12,6 +12,7 @@ function known(entry, config) {
     const { host, hubHome } = config.values;
     const cmd = 'exec env ENGRAM_DATA_DIR=' + hubHome + '/.engram ENGRAM_CLOUD_AUTOSYNC=0 ' +
       config.engram.remoteBinary + ' mcp --tools=agent';
+    // Frozen on purpose: these are the shapes older versions wrote, so they must keep matching.
     return equal(args, ['-T',host,cmd]) ||
       equal(args,['-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=8',host,cmd]);
   }

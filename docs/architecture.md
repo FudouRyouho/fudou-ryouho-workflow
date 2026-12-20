@@ -117,6 +117,7 @@ flowchart TB
     config["config.js"]
     render["render.js"]
     atomic["atomic-write.js"]
+    sshopts["ssh-options.js"]
     paths["paths.js"]
     version["version.js"]
   end
@@ -138,16 +139,17 @@ flowchart TB
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
-| `status-common.js` | Services | Local git, SSH and project-name helpers. | none |
+| `status-common.js` | Services | Local git, SSH and project-name helpers. | `ssh-options` |
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
 | `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `atomic-write`, `status-common` |
 | `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
-| `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config` |
+| `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config`, `ssh-options` |
 | `config.js` | Foundation | Data directory, settings validation, load and save. | `atomic-write`, `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
 | `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. | none |
+| `ssh-options.js` | Foundation | The ssh options every call shares, plus the isolated set used by status probes. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |
 | `version.js` | Foundation | CLI version from `package.json`. | `paths` |
 
