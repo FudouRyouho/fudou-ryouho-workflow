@@ -7,12 +7,12 @@ test('identity resolution uses verified hook project, not directory basename', (
   assert.equal(project, 'verified');
 });
 test('remote arguments validate host and binary', () => {
-  const args = remoteArgs({ values: { host: 'server', hubHome: '/home/server' }, engram: { remoteBinary: '/opt/engram' } }, 'project');
+  const args = remoteArgs({ values: { host: 'host', hubHome: '/home/user' }, engram: { remoteBinary: '/opt/engram' } }, 'project');
   assert.ok(args.at(-1).includes('/opt/engram'));
-  assert.throws(() => remoteArgs({ values: { host: '-bad', hubHome: '/home/server' }, engram: { remoteBinary: '/opt/engram' } }, 'project'));
+  assert.throws(() => remoteArgs({ values: { host: '-bad', hubHome: '/home/user' }, engram: { remoteBinary: '/opt/engram' } }, 'project'));
 });
 test('probe returns only a matching MCP identity', async () => {
-  const p = await probeRemote({ values: { host: 'server', hubHome: '/home/server' }, engram: { remoteBinary: '/opt/engram' } }, '/repo', {}, () => ({ status: 0, stdout: JSON.stringify({ project: 'verified', project_source: 'git_remote' }) }), async () => 'verified');
+  const p = await probeRemote({ values: { host: 'host', hubHome: '/home/user' }, engram: { remoteBinary: '/opt/engram' } }, '/repo', {}, () => ({ status: 0, stdout: JSON.stringify({ project: 'verified', project_source: 'git_remote' }) }), async () => 'verified');
   assert.equal(p, 'verified');
 });
 

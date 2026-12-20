@@ -33,13 +33,13 @@ test('does not offer repair for custom commands or symlinks', t => {
 test('preview only known entries, preserve options and skip missing files', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(),'frw-agents-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
-  const inspect = () => inspectAgents({home,env:{},config:{values:{host:'server@SERVER',hubHome:'/home/server'},engram:{remoteBinary:'/opt/engram'}},desired:{command:'node',args:['/launch','/config']}});
+  const inspect = () => inspectAgents({home,env:{},config:{values:{host:'user@host',hubHome:'/home/user'},engram:{remoteBinary:'/opt/engram'}},desired:{command:'node',args:['/launch','/config']}});
   assert.equal(inspect()[0].status,'skipped');
   fs.mkdirSync(path.join(home,'.codex'));
   const file=path.join(home,'.codex/config.toml');
   fs.writeFileSync(file,'[mcp_servers.engram]\ncommand = "engram"\nargs = ["mcp"]\ntimeout = 9\n');
   fs.writeFileSync(path.join(home,'.claude.json'),JSON.stringify({mcpServers:{engram:{
-    command:'ssh',args:['-T','server@SERVER','exec env ENGRAM_DATA_DIR=/home/server/.engram ENGRAM_CLOUD_AUTOSYNC=0 /opt/engram mcp --tools=agent']
+    command:'ssh',args:['-T','user@host','exec env ENGRAM_DATA_DIR=/home/user/.engram ENGRAM_CLOUD_AUTOSYNC=0 /opt/engram mcp --tools=agent']
   }}}));
   assert.match(inspect()[0].after,/timeout = 9/);
   assert.equal(JSON.parse(inspect()[1].after).mcpServers.engram.command,'node');
