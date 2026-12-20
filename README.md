@@ -106,6 +106,7 @@ machine-readable results without remote URLs.
 fudou-ryouho-workflow project status study
 fudou-ryouho-workflow project status study git
 fudou-ryouho-workflow project status study unison --json
+fudou-ryouho-workflow doctor engram --project study
 fudou-ryouho-workflow project status ./another-checkout
 fudou-ryouho-workflow status git --path ./another-checkout
 ```
@@ -118,7 +119,8 @@ the actual hub origin, not a registry alias.
 
 Unlike local `list`, `show` and `discover`, **status queries the configured hub
 over SSH**. Without a channel it runs both summaries, retaining partial results.
-GitHub is not contacted. JSON reports include the exit code and the selected
+GitHub is not contacted. The Engram identity of a project is not a status
+channel: use `doctor engram --project <name or path>` (local, no SSH or HTTP). JSON reports include the exit code and the selected
 sections; a missing comparison has a reason, not zero counts. For the current
 checkout, standalone `status`, `status git` and `status unison` remain available
 without consulting the registry. Append `--path <checkout>` to any of the three
@@ -186,6 +188,7 @@ usage, configuration or repository context. Diagnostics go to stdout.
 ## Documentation
 
 - [docs/overview.md](docs/overview.md): goal, principles, components, document map.
+- [docs/architecture.md](docs/architecture.md): maintainer map of commands, layers, state and menus, with a flow per responsibility.
 - `modules/sync-bare/rules.md`: the rules template, the source of truth for commands.
 
 ## Credits
@@ -198,4 +201,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Remote Engram (v0.4.0)
 
-Run `fudou-ryouho-workflow doctor` for local diagnostics. Use `doctor engram --remote` for explicit HTTP/SSH checks, or `doctor engram --fix` to review and repair selected Codex and Claude MCP entries. The interactive menu offers the same flow under Doctor. Selection is per run, independent of Markdown targets. Pi is diagnostic-only. See [configuration and recovery](docs/engram.md).
+Run `fudou-ryouho-workflow doctor` for local diagnostics. Use `doctor engram --project <name or path>` or `--projects` to check the Engram identity of one or every registered project (local only), `doctor engram --remote` for explicit HTTP/SSH checks, or `doctor engram --fix` to review and repair selected Codex and Claude MCP entries. The interactive menu offers the same flow under Doctor. Selection is per run, independent of Markdown targets. Pi is diagnostic-only. See [configuration and recovery](docs/engram.md).

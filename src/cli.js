@@ -28,7 +28,7 @@ Usage:
   fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
-  fudou-ryouho-workflow doctor [engram [--remote|--fix]]  Local checks, remote probes or confirmed repair
+  fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]]  Local checks, project identity, remote probes or confirmed repair
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
   fudou-ryouho-workflow uninstall [--dry-run] [--purge] [--target claude|--file <path>]...
   fudou-ryouho-workflow backup list

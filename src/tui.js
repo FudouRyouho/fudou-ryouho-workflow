@@ -161,6 +161,7 @@ export async function runMenu({ ui, run, dir, home }) {
         options.push(project.enabled ? { value: 'disable', label: 'Disable project' }
           : { value: 'enable', label: 'Enable project' });
       }
+      options.push({ value: 'engram', label: 'Diagnose Engram', hint: 'local identity check' });
       options.push({ value: 'change', label: 'Change project' }, back);
       const registration = project.unavailable ? 'Registration unavailable'
         : project.enabled === undefined ? 'Not registered' : project.enabled ? 'Enabled' : 'Disabled';
@@ -170,6 +171,10 @@ export async function runMenu({ ui, run, dir, home }) {
       if (!action || action === 'back' || action === 'change') return action;
       if (action === 'status') {
         await statusMenu(project);
+        continue;
+      }
+      if (action === 'engram') {
+        await exec('Engram — ' + project.name, ['doctor', 'engram', '--project', project.path]);
         continue;
       }
       const result = await run(['project', action, project.path]);
@@ -236,18 +241,35 @@ export async function runMenu({ ui, run, dir, home }) {
     }
   };
 
+  // Enabled registered projects only; returns a folder or undefined.
+  const pickProject = async () => {
+    const list = await run(['project', 'list', '--json']);
+    if (list.code) { asked('Projects', list); return undefined; }
+    const options = JSON.parse(list.text).projects.filter(p => p.enabled)
+      .map(p => ({ label: p.name, value: p.path, hint: p.path }));
+    if (!options.length) { ui.show('Projects', 'No enabled registered projects.', false); return undefined; }
+    const chosen = await ui.select({ message: 'Registered projects', options: [...options, back] });
+    return chosen && chosen !== 'back' ? chosen : undefined;
+  };
+
   const doctor = async () => {
     await exec('Engram', ['doctor','engram']);
     for (;;) {
       const action = await ui.select({ message:'Doctor — Engram', options:[
         {value:'fix',label:'Review fixes'},
         {value:'remote',label:'Check remote (HTTP and SSH)'},
+        {value:'project',label:'Check a project'},
+        {value:'projects',label:'Check all registered projects'},
         {value:'again',label:'Run again'},
         {value:'back',label:'Back'},
       ] });
       if (!action || action === 'back') return;
       const args = ['doctor','engram'];
-      if (action !== 'again') args.push('--' + action);
+      if (action === 'project') {
+        const folder = await pickProject();
+        if (!folder) continue;
+        args.push('--project', folder);
+      } else if (action !== 'again') args.push('--' + action);
       asked('Engram', await run(args,ui));
     }
   };

@@ -1,0 +1,86 @@
+# Flow: rules sync
+
+Commands: `install`, `sync`, `uninstall`, `backup`, `restore`, `upgrade`.
+Modules: `cli.js`, `sync.js`, `uninstall.js`, `backup.js`, `markers.js`,
+`render.js`, `targets.js`, `upgrade.js`, `config.js`. Back to the
+[architecture map](../architecture.md).
+
+The responsibility: keep one marker-delimited block of rules inside each agent
+file, change nothing outside the markers, and snapshot every file before it is
+overwritten.
+
+## install
+
+The config is saved only after the sync succeeded.
+
+```mermaid
+flowchart TD
+  start([install]) --> flags["Read flags<br/>--host --gh-user --unison-remote --hub-home<br/>--target --file"]
+  flags --> missing{"Value missing?"}
+  missing -- yes --> ask["Ask interactively"]
+  missing -- no --> check
+  ask --> check["validateSetting<br/>unisonRemote and hubHome"]
+  check --> known{"Targets known?"}
+  known -- "no" --> askt["Ask for targets"]
+  known -- "yes" --> sync
+  askt --> any{"At least one?"}
+  any -- "no" --> fail(["Exit 1: a target is required"])
+  any -- "yes" --> sync["syncAll"]
+  sync --> save["saveConfig"]
+  save --> done([Report each file])
+```
+
+## sync
+
+```mermaid
+flowchart TD
+  start(["sync [--dry-run]"]) --> cfg{"config.json exists?"}
+  cfg -- no --> stop(["Exit 1: run install"])
+  cfg -- yes --> render["renderModule<br/>modules/sync-bare + OS template + values"]
+  render --> plan["For each target:<br/>resolveTarget, read file, injectSection"]
+  plan --> need{"Dry run, or nothing changed?"}
+  need -- yes --> rep(["Report: unchanged, created, updated<br/>(would be, when dry run)"])
+  need -- no --> snap["createSnapshot of the existing files that change"]
+  snap --> write["Write the files"]
+  write --> prune["pruneSnapshots (backupKeep)"]
+  prune --> rep
+```
+
+New files have nothing to snapshot. Malformed markers are refused by
+`injectSection` before anything is written.
+
+## uninstall
+
+```mermaid
+flowchart TD
+  start(["uninstall [--dry-run] [--purge]"]) --> targets["Targets from --target/--file or config.json"]
+  targets --> plan["injectSection with empty content<br/>removes only the block"]
+  plan --> dry{"Dry run?"}
+  dry -- yes --> rep([Report what would be removed])
+  dry -- no --> snap["createSnapshot"]
+  snap --> write["Write the files"]
+  write --> purge{"--purge?"}
+  purge -- no --> rep2([Report])
+  purge -- yes --> del["Delete config and all backups<br/>cannot be restored"]
+  del --> rep2
+```
+
+## backup and restore
+
+`backup list` prints snapshots, newest first. `restore` takes one snapshot id or
+`--latest`, snapshots the current files (`pre-restore`) so the restore can be
+undone, then copies the saved files back. `--dry-run` only reports.
+
+## upgrade
+
+```mermaid
+flowchart TD
+  start(["upgrade [--sync]"]) --> rel["checkCli: latest GitHub release vs this version"]
+  rel --> uni["checkUnison: local unison -version vs the version in unisonRemote"]
+  uni --> flag{"--sync?"}
+  flag -- no --> done([Report; nothing is installed or written])
+  flag -- yes --> sync["syncAll"]
+  sync --> done
+```
+
+`upgrade` never installs a release; it prints the `npm install -g` command.

@@ -334,3 +334,33 @@ test('opening a checkout is local and successful status checks stay in the same 
   assert.match(ui.shown[1].text, /Unison/);
   assert.equal(fs.existsSync(path.join(s.data, 'projects.json')), false);
 });
+
+test('Engram identity is a doctor scope: the project menu offers it, workflow status does not', async t => {
+  const s = sandbox();
+  const folder = checkout(s);
+  const previous = process.cwd();
+  process.chdir(folder);
+  t.after(() => { process.chdir(previous); s.rm(); });
+  const { ui, code } = await s.menu(['projects', 'current', 'status', null, 'engram', null, null, 'exit']);
+  assert.equal(code, 0);
+  assert.equal(ui.left(), 0);
+  const status = ui.seen.find(p => p.message.endsWith('/ Workflow status'));
+  assert.deepEqual(status.options, ['all', 'git', 'unison', 'back']);
+  const project = ui.seen.find(p => p.message.includes(folder) && p.options.includes('status'));
+  assert.ok(project.options.includes('engram'), project.options.join(','));
+  assert.match(ui.shown.at(-1).text, /Engram: not configured/);
+});
+
+test('the Doctor menu can check one registered project or all of them', async t => {
+  const s = sandbox();
+  const folder = checkout(s);
+  t.after(() => s.rm());
+  s.mk('data/projects.json', JSON.stringify({ roots: [], projects: [{ name: 'study', path: folder, enabled: true }] }));
+  const { ui, code } = await s.menu(['doctor', 'project', folder, 'projects', 'back', 'exit']);
+  assert.equal(code, 0);
+  assert.equal(ui.left(), 0);
+  const doctor = ui.seen.find(p => p.message === 'Doctor — Engram');
+  assert.deepEqual(doctor.options, ['fix', 'remote', 'project', 'projects', 'again', 'back']);
+  const chooser = ui.seen.find(p => p.message === 'Registered projects');
+  assert.deepEqual(chooser.options, [folder, 'back']);
+});
