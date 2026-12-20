@@ -20,6 +20,24 @@ function fixture(t) {
   return {home, file, config, run};
 }
 
+test('disabled Codex MCP is never offered for repair or backed up', async t => {
+  const { home, file, config, run } = fixture(t);
+  config.engram = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
+  fs.writeFileSync(file, JSON.stringify(config));
+  const target = path.join(home, '.codex/config.toml');
+  fs.mkdirSync(path.dirname(target));
+  const original = '[mcp_servers.engram]\nenabled = false\ncommand = "engram"\nargs = ["mcp"]\n';
+  fs.writeFileSync(target, original);
+  const answers = ['codex', 'yes'];
+  const result = await run(['doctor', 'engram', '--fix'], answers);
+  assert.equal(result.code, 0, result.text);
+  assert.match(result.text, /codex: skipped.*disabled/i);
+  assert.match(result.text, /No repairs available/);
+  assert.equal(answers.length, 2);
+  assert.equal(fs.readFileSync(target, 'utf8'), original);
+  assert.equal(fs.existsSync(path.join(home, 'backups')), false);
+});
+
 test('selective repair, cancellation, no-op and restore', async t => {
   const {home,file,config,run}=fixture(t);
   assert.match((await run(['doctor'])).text,/not configured/i);

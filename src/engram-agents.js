@@ -56,9 +56,8 @@ function inspect(name, file, config, desired) {
     const entry = servers.engram;
     if (entry !== undefined) {
       if (!object(entry) || 'url' in entry || (entry.type && entry.type !== 'stdio')) throw new Error();
-      if (entry.command === desired.command && equal(entry.args,desired.args)) {
-        return entry.enabled === false ? row('unknown','Launcher disabled') : row('ok','Launcher configured');
-      }
+      if (entry.enabled === false) return row('skipped', 'Engram MCP disabled');
+      if (entry.command === desired.command && equal(entry.args,desired.args)) return row('ok','Launcher configured');
       if (!known(entry,config)) return row('unknown','Custom MCP preserved');
     }
     servers.engram = Object.assign(entry ?? (toml ? Object.create(null) : {}), desired);

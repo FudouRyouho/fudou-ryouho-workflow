@@ -57,6 +57,7 @@ Supported files are CODEX_HOME/config.toml (default ~/.codex/config.toml)
 and ~/.claude.json (or CLAUDE_CONFIG_DIR/.claude.json). Detection is based
 on existing files, not executable discovery. FRW can add a missing entry or
 replace a recognized local MCP, matching direct SSH command or prototype.
+Explicitly disabled entries are skipped without prompting or creating a backup.
 Unrecognized transports and unsupported TOML layouts are left for review.
 Claude JSON may be reformatted. Pi only reports the process ENGRAM_URL when
 its agent directory exists. FRW never installs a second Pi MCP, rewrites
