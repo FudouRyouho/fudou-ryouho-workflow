@@ -3,7 +3,7 @@ import { doctor } from './doctor.js';
 import { runStatus } from './status.js';
 import fs from 'node:fs';
 import os from 'node:os';
-import readline from 'node:readline/promises';
+import readline from 'node:readline';
 import path from 'node:path';
 import { dataDir, loadConfig, saveConfig, validateSetting } from './config.js';
 import { configCommand, targetCommand } from './config-cmd.js';
@@ -56,9 +56,25 @@ function parse(args, { positional = false } = {}) {
   return opts;
 }
 
-async function defaultAsk(question) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  try { return (await rl.question(question)).trim(); } finally { rl.close(); }
+// One interface for the whole run: with piped input a new interface per
+// question loses the lines the previous one already buffered. Created on first
+// use, so commands that never ask do not hold stdin open.
+export function createAsker(input = process.stdin, output = process.stdout) {
+  let rl;
+  let lines;
+  return {
+    async ask(question) {
+      if (!rl) {
+        rl = readline.createInterface({ input, output, crlfDelay: Infinity });
+        lines = rl[Symbol.asyncIterator]();
+      }
+      rl.setPrompt(question);
+      rl.prompt();
+      const next = await lines.next();
+      return (next.value ?? '').trim();
+    },
+    close() { rl?.close(); },
+  };
 }
 
 const CHANGING = ['created', 'updated', 'removed', 'restored', 'recreated'];
@@ -72,7 +88,8 @@ export async function main(argv, io = {}) {
   const home = io.home ?? os.homedir();
   const platform = io.platform ?? process.platform;
   const log = io.log ?? console.log;
-  const ask = io.ask ?? defaultAsk;
+  const asker = io.ask ? undefined : createAsker();
+  const ask = io.ask ?? asker.ask;
   const dir = dataDir(env, home);
   const [cmd, ...rest] = argv;
 
@@ -182,5 +199,7 @@ export async function main(argv, io = {}) {
     if (cmd === 'project' && rest.includes('--json')) log(JSON.stringify({ error: err.message, code: 1 }));
     else log('Error: ' + err.message);
     return 1;
+  } finally {
+    asker?.close();
   }
 }
