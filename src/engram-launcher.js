@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.js';
+import { SSH_BASE } from './ssh-options.js';
 
 const validProject = s => typeof s === 'string' && /^[a-z0-9][a-z0-9_.-]*$/.test(s) && s !== 'unknown';
 const absolute = s => typeof s === 'string' && /^\/(?:[\w.-]+\/)*[\w.-]+$/.test(s);
@@ -25,7 +26,7 @@ export function remoteArgs(config, project) {
       !absolute(hubHome) || !validProject(project)) throw new Error('Invalid remote Engram settings.');
   const command = 'exec env ENGRAM_DATA_DIR=' + hubHome + '/.engram ENGRAM_CLOUD_AUTOSYNC=0 ' +
     bin + ' mcp --tools=agent --project ' + project;
-  return ['-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=8',host,command];
+  return [...SSH_BASE,host,command];
 }
 
 // One read-only MCP request. Never log remote output or create a session.
