@@ -11,6 +11,19 @@ import { cliVersion } from './version.js';
 
 const launcher = fileURLToPath(new URL('./engram-launcher.js', import.meta.url));
 
+const SETUP = {
+  remoteBinary: 'engram.remoteBinary <absolute path of engram on the hub>',
+  httpEndpoint: 'engram.httpEndpoint <tunnel URL, for example http://127.0.0.1:7437>',
+  mode: 'engram.mode remote',
+};
+
+// Name only what is missing; never installs or writes anything.
+function setupHint(engram = {}) {
+  return Object.entries(SETUP)
+    .filter(([key]) => key === 'mode' ? engram.mode !== 'remote' : !engram[key])
+    .map(([, setting]) => '  fudou-ryouho-workflow config set ' + setting);
+}
+
 async function choose(rows, {ui, ask}) {
   const options = rows.map(r => ({value:r.name, label:r.name, hint:r.detail}));
   if (ui) return ui.multiselect({message:'Repair which agents?',options,required:false});
@@ -90,7 +103,9 @@ export async function doctor(args, io) {
   const {dir,env,home,log,cwd = process.cwd()} = io;
   const config = loadConfig(dir);
   if (!config?.engram?.mode || config.engram.mode === 'off') {
-    log('Engram: skipped (not configured or off).');
+    log('Engram: ' + (config?.engram?.mode === 'off' ? 'off' : 'not configured') + ' (checks skipped).');
+    log('To enable them:');
+    for (const line of setupHint(config?.engram)) log(line);
     return 0;
   }
   for (const key of ['mode','remoteBinary','httpEndpoint']) {

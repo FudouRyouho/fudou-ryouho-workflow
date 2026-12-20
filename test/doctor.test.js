@@ -111,3 +111,30 @@ test('doctor stays global: no repository identity, it points to project status',
   assert.match(text, /Session hook: unknown/);
   assert.match(text, /Remote checks: skipped/);
 });
+
+test('unconfigured or off Engram says what is missing and how to set it', async t => {
+  const { file, config, run } = fixture(t);
+  const bin = 'fudou-ryouho-workflow config set';
+
+  const none = await run(['doctor', 'engram']);
+  assert.equal(none.code, 0, none.text);
+  assert.match(none.text, /^Engram: not configured \(checks skipped\)\./m);
+  assert.ok(none.text.includes(bin + ' engram.remoteBinary <'), none.text);
+  assert.ok(none.text.includes(bin + ' engram.httpEndpoint <'), none.text);
+  assert.ok(none.text.includes(bin + ' engram.mode remote'), none.text);
+
+  config.engram = { remoteBinary: '/opt/engram', httpEndpoint: 'http://127.0.0.1:7437' };
+  fs.writeFileSync(file, JSON.stringify(config));
+  const partial = await run(['doctor', 'engram']);
+  assert.match(partial.text, /not configured/);
+  assert.ok(partial.text.includes(bin + ' engram.mode remote'), partial.text);
+  assert.equal(partial.text.includes('engram.remoteBinary'), false);
+  assert.equal(partial.text.includes('engram.httpEndpoint'), false);
+
+  config.engram.mode = 'off';
+  fs.writeFileSync(file, JSON.stringify(config));
+  const off = await run(['doctor', 'engram']);
+  assert.equal(off.code, 0, off.text);
+  assert.match(off.text, /^Engram: off \(checks skipped\)\./m);
+  assert.ok(off.text.includes(bin + ' engram.mode remote'), off.text);
+});

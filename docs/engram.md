@@ -22,8 +22,10 @@ The first two commands stay local and global: they inspect user configuration
 and tools, never a repository. To check whether a checkout has a verified
 Engram identity, run `project status [name|path] engram`. Only --remote
 resolves the identity of the current directory, to build its SSH probe.
-A missing, disabled or unconfigured integration is not a request to install
-one. Checks report ok, issue, skipped or unknown. Exit 0 means the command ran, not that all
+Without engram.mode set to remote the checks are skipped; the command says
+whether Engram is not configured or off and lists the `config set` commands for
+the settings still missing. A missing, disabled or unconfigured integration is
+not a request to install one. Checks report ok, issue, skipped or unknown. Exit 0 means the command ran, not that all
 checks passed. An invalid command, incomplete remote settings or a failed
 repair returns 1.
 
