@@ -1,5 +1,5 @@
 import { openCheckout } from './projects.js';
-import { loadConfig, SETTING_KEYS } from './config.js';
+import { loadConfig, setting, SETTING_KEYS } from './config.js';
 import { listSnapshots } from './backup.js';
 import { resolveTarget } from './targets.js';
 
@@ -121,7 +121,7 @@ export async function runMenu({ ui, run, dir, home }) {
     const key = await ui.select({ message: 'Which value?', options: SETTING_KEYS.map((k) => ({ value: k, label: k })) });
     if (!key) return undefined;
     const current = config();
-    const value = await ui.text({ message: `New value for ${key}`, placeholder: EXAMPLES[key], initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : current?.values?.[key] ?? ''), validate: friendly(key) });
+    const value = await ui.text({ message: `New value for ${key}`, placeholder: EXAMPLES[key], initialValue: String(key === 'backupKeep' ? current?.backupKeep ?? '' : setting(current, key) ?? ''), validate: friendly(key) });
     return value === null ? undefined : exec('Configuration', ['config', 'set', key, value]);
   };
 
@@ -236,13 +236,29 @@ export async function runMenu({ ui, run, dir, home }) {
     }
   };
 
-  const actions = { install, sync, upgrade, backups, config: configuration, projects, uninstall };
+  const doctor = async () => {
+    await exec('Engram', ['doctor','engram']);
+    for (;;) {
+      const action = await ui.select({ message:'Doctor — Engram', options:[
+        {value:'fix',label:'Review fixes'},
+        {value:'remote',label:'Check remote (HTTP and SSH)'},
+        {value:'again',label:'Run again'},
+        {value:'back',label:'Back'},
+      ] });
+      if (!action || action === 'back') return;
+      const args = ['doctor','engram'];
+      if (action !== 'again') args.push('--' + action);
+      asked('Engram', await run(args,ui));
+    }
+  };
+  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
       { value: 'install', label: 'Install / reconfigure' },
       { value: 'sync', label: 'Sync the rules' },
       { value: 'upgrade', label: 'Check for updates' },
+      { value: 'doctor', label: 'Doctor' },
       { value: 'backups', label: 'Backups and restore' },
       { value: 'config', label: 'Configuration' },
       { value: 'projects', label: 'Projects' },

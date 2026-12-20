@@ -1,4 +1,5 @@
 import { projectCommand } from './projects.js';
+import { doctor } from './doctor.js';
 import { runStatus } from './status.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +28,7 @@ Usage:
   fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
+  fudou-ryouho-workflow doctor [engram [--remote|--fix]]  Local checks, remote probes or confirmed repair
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
   fudou-ryouho-workflow uninstall [--dry-run] [--purge] [--target claude|--file <path>]...
   fudou-ryouho-workflow backup list
@@ -78,13 +80,14 @@ export async function main(argv, io = {}) {
     const interactive = io.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
     if (!cmd && interactive) {
       const ui = io.ui ?? await (await import('./ui-clack.js')).createClackUi();
-      const run = async (args) => {
+      const run = async (args, doctorUi) => {
         const lines = [];
-        const code = await main(args, { ...io, interactive: false, ui: undefined, log: (m) => lines.push(m) });
+        const code = await main(args, { ...io, interactive: false, ui: doctorUi, log: (m) => lines.push(m) });
         return { code, text: lines.join('\n') };
       };
       return await runMenu({ ui, run, dir, home });
     }
+    if (cmd === 'doctor') return await doctor(rest, { ...io, dir, home, env, log, ask });
     if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
     if (cmd === 'status') {
       const channel = ['git', 'unison'].includes(rest[0]) ? rest.shift() : undefined;

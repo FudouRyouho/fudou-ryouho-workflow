@@ -4,7 +4,7 @@ A small CLI that keeps one block of agent rules in sync across rule files such a
 
 ## Status
 
-Version 0.3.0 adds local project management and read-only Git and Unison status. Scope: Claude Code on Windows and Linux (CachyOS). Other agents (Pi) come later.
+Version 0.4.0 adds remote Engram diagnostics and selective MCP repair for Codex and Claude Code. Pi is diagnostic-only. Local project management and read-only Git and Unison status remain available.
 
 ## How it works
 
@@ -26,7 +26,7 @@ The CLI injects a rules block between two markers and never touches anything out
 Once a release exists (see [docs/release.md](docs/release.md)):
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.4.0
 ```
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
@@ -195,3 +195,7 @@ The marker-section idea comes from [gentle-ai](https://github.com/Gentleman-Prog
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Remote Engram (v0.4.0)
+
+Run `fudou-ryouho-workflow doctor` for local diagnostics. Use `doctor engram --remote` for explicit HTTP/SSH checks, or `doctor engram --fix` to review and repair selected Codex and Claude MCP entries. The interactive menu offers the same flow under Doctor. Selection is per run, independent of Markdown targets. Pi is diagnostic-only. See [configuration and recovery](docs/engram.md).

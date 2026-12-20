@@ -1,6 +1,6 @@
 {
   "name": "fudou-ryouho-workflow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Personal workflow CLI: syncs a marker-delimited rules block into agent rule files.",
   "author": "FudouRyouho",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "markdown"
   ],
   "dependencies": {
-    "@clack/prompts": "^1.9.0"
+    "@clack/prompts": "^1.9.0",
+    "smol-toml": "^1.9.1"
   }
 }

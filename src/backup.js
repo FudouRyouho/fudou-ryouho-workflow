@@ -20,14 +20,14 @@ export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
   const base = now.toISOString().replace(/[:.]/g, '-');
   let id = base;
   for (let n = 1; ; id = `${base}-${String(++n).padStart(3, '0')}`) {
-    try { fs.mkdirSync(path.join(root, id)); break; } catch (err) { if (err.code !== 'EEXIST') throw err; }
+    try { fs.mkdirSync(path.join(root, id), { mode: 0o700 }); break; } catch (err) { if (err.code !== 'EEXIST') throw err; }
   }
   const snapshot = path.join(root, id);
   try {
     const entries = files.map((file, i) => {
       const content = fs.readFileSync(file);
       const backup = `${i + 1}-${path.basename(file)}.bak`;
-      fs.writeFileSync(path.join(snapshot, backup), content);
+      fs.writeFileSync(path.join(snapshot, backup), content, { mode: 0o600 });
       return { original: path.resolve(file), backup, sha256: crypto.createHash('sha256').update(content).digest('hex'), size: content.length };
     });
     const manifest = { version: 1, createdAt: now.toISOString(), cliVersion, files: entries };

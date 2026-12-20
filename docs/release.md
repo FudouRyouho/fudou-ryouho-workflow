@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.3.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.4.0
 ```
 
 ## Versioning
@@ -41,3 +41,7 @@ A release is outward-facing: it is created only on the owner's explicit order.
 ## Not verified
 
 - The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.
+
+## v0.4.0: remote Engram
+
+Check the installed tarball outside the checkout, including the launcher, TOML dependency and an isolated repair/restore cycle. Do not publish local settings, agent backups or investigation files. See [verification status](verification-status.md).

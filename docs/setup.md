@@ -38,3 +38,17 @@ The manifest is synced and shown before the data. That makes the owner see exact
 ## Engram
 
 If the repository already used Engram, repointing `origin` is not enough. See [edge-cases.md](edge-cases.md).
+
+## Optional remote Engram settings
+
+After installation, use Configuration → Change a value or:
+
+```sh
+fudou-ryouho-workflow config set engram.remoteBinary /home/user/go/bin/engram
+fudou-ryouho-workflow config set engram.httpEndpoint http://127.0.0.1:7437
+fudou-ryouho-workflow config set engram.mode remote
+```
+
+Reuse the configured SSH host and absolute hubHome. The remote data directory is
+hubHome/.engram. Setting mode to off disables the launcher, not a rollback.
+These keys neither select agents nor modify Markdown targets.
