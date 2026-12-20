@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { gitAt } from './status-common.js';
+import { writeFileAtomic } from './atomic-write.js';
 
 export const key = s => process.platform === 'win32' ? s.toLowerCase() : s;
 export const registryFile = dir => path.join(dir, 'projects.json');
@@ -22,11 +22,7 @@ export function load(dir) {
 
 export function save(dir, registry) {
   fs.mkdirSync(dir, { recursive: true });
-  const temporary = path.join(dir, 'projects-' + randomUUID() + '.tmp');
-  try {
-    fs.writeFileSync(temporary, JSON.stringify(registry, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temporary, registryFile(dir));
-  } finally { fs.rmSync(temporary, { force: true }); }
+  writeFileAtomic(registryFile(dir), JSON.stringify(registry, null, 2) + '\n', { mode: 0o600 });
 }
 
 export function inspect(folder) {

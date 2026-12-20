@@ -7,6 +7,7 @@ import { loadConfig, configPath, validateSetting } from './config.js';
 import { inspectAgents } from './engram-agents.js';
 import { remoteArgs, probeRemote } from './engram-launcher.js';
 import { checkProjects } from './engram-projects.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { cliVersion } from './version.js';
 
@@ -63,7 +64,7 @@ async function repair(rows, inspect, config, io) {
         throw new Error('Configuration changed.');
       }
       touched.push(row);
-      fs.writeFileSync(row.file,row.after);
+      writeFileAtomic(row.file,row.after);
     }
     const checked = inspect();
     for (const row of selected) {
@@ -75,7 +76,7 @@ async function repair(rows, inspect, config, io) {
     for (const row of touched.reverse()) {
       try {
         if (!fs.lstatSync(row.file).isFile()) throw new Error();
-        fs.writeFileSync(row.file,row.before);
+        writeFileAtomic(row.file,row.before);
       } catch { restored = false; }
     }
     throw new Error('Repair failed. ' + (restored ? 'Original files restored.' : 'Check backup ' + snapshot.id));

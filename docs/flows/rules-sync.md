@@ -41,7 +41,7 @@ flowchart TD
   plan --> need{"Dry run, or nothing changed?"}
   need -- yes --> rep(["Report: unchanged, created, updated<br/>(would be, when dry run)"])
   need -- no --> snap["createSnapshot of the existing files that change"]
-  snap --> write["Write the files"]
+  snap --> write["Write the files<br/>(temporary file, then rename)"]
   write --> prune["pruneSnapshots (backupKeep)"]
   prune --> rep
 ```

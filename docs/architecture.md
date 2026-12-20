@@ -116,6 +116,7 @@ flowchart TB
     direction LR
     config["config.js"]
     render["render.js"]
+    atomic["atomic-write.js"]
     paths["paths.js"]
     version["version.js"]
   end
@@ -127,25 +128,26 @@ flowchart TB
 | `cli.js` | Entry | Parses argv, dispatches every command, prints help. | most modules |
 | `tui.js` | Entry | Interactive menu; builds argv and calls `run`. | `projects`, `config`, `backup`, `targets` |
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
-| `sync.js` | Commands | Renders the rules module and injects it into each target. | `backup`, `markers`, `paths`, `render`, `targets`, `version` |
-| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `backup`, `markers`, `sync`, `targets`, `version` |
+| `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `targets`, `version` |
+| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `markers`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
-| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `version` |
+| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `version` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `status-git`, `status-unison` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
-| `backup.js` | Services | Snapshots, listing, pruning and restore. | none |
+| `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
 | `status-common.js` | Services | Local git, SSH and project-name helpers. | none |
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
-| `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `status-common` |
+| `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `atomic-write`, `status-common` |
 | `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config` |
-| `config.js` | Foundation | Data directory, settings validation, load and save. | `render` |
+| `config.js` | Foundation | Data directory, settings validation, load and save. | `atomic-write`, `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
+| `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |
 | `version.js` | Foundation | CLI version from `package.json`. | `paths` |
 
