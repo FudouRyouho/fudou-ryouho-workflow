@@ -47,3 +47,7 @@ Conflicts are skipped in batch mode; emptying a listed directory aborts. Neither
 - **Symptom**: the plan proposes `mkdir`, `git init --bare` and `remote add` for a hub that already holds `~/projects/<name>/<name>.git` (for example from an earlier, interrupted setup).
 - **Cause**: the plan was built from GitHub state only; the hub was never inspected, so Case B was assumed.
 - **Handling**: the trigger authorizes one read-only SSH probe before the plan. Existing hub state is marked "already present, skipped"; mismatches (no `github` remote, missing `<default>` branch) go to the owner as a decision. See [setup.md](setup.md).
+
+## Remote Engram
+
+An unreachable HUB, an unverified repository or missing session evidence does not authorize a repair. Unknown transports are preserved. See [recovery](engram.md#recovery-and-removal).

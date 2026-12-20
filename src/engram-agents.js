@@ -82,4 +82,3 @@ export function inspectAgents({home,env,config,desired}) {
       detail: pi ? 'Native HTTP: process ENGRAM_URL only; extension not verified' : 'No agent directory' },
   ];
 }
-

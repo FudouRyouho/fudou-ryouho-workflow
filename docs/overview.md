@@ -61,3 +61,7 @@ The project and repository are agnostic. The infrastructure (host, GitHub accoun
 | [migration.md](migration.md) | Moving off `repo.git` |
 | [release.md](release.md) | Channel, versioning, release process |
 | [verification-status.md](verification-status.md) | Tested, untested, follow-up |
+
+## Doctor
+
+[Remote Engram](engram.md) checks agent configuration independently of project registration and rule sync. Repair reuses local inspection and requires selection and confirmation.

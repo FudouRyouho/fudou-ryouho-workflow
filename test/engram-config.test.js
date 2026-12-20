@@ -30,4 +30,3 @@ test('optional Engram settings stay outside markdown values', async t => {
   assert.equal((await run(['config','get','host'])).text,'user@host');
   assert.equal(JSON.parse(fs.readFileSync(file)).values.engram,undefined);
 });
-
