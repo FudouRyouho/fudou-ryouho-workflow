@@ -78,8 +78,7 @@ flowchart LR
 Imports flow down the layers. Same-layer imports are limited to these:
 `projects.js` uses `status.js`, `uninstall.js` uses `sync.js` (module ids),
 `status-git.js` and `status-unison.js` use `status-common.js`,
-`status-engram.js` uses `engram-launcher.js`, and `engram-projects.js` uses
-`registry.js` and `engram-launcher.js`.
+and `engram-projects.js` uses `registry.js` and `engram-launcher.js`.
 
 ```mermaid
 flowchart TB
@@ -110,7 +109,6 @@ flowchart TB
     engramprojects["engram-projects.js"]
     statusgit["status-git.js"]
     statusunison["status-unison.js"]
-    statusengram["status-engram.js"]
     engramagents["engram-agents.js"]
     engramlauncher["engram-launcher.js"]
   end
@@ -135,14 +133,13 @@ flowchart TB
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `version` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `registry`, `status`, `status-common` |
-| `status.js` | Commands | Composes the status channels and prints them. | `status-engram`, `status-git`, `status-unison` |
+| `status.js` | Commands | Composes the status channels and prints them. | `status-git`, `status-unison` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | none |
 | `status-common.js` | Services | Local git, SSH and project-name helpers. | none |
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
-| `status-engram.js` | Services | Verified Engram identity of a checkout (local). | `engram-launcher` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
 | `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `status-common` |
 | `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
@@ -181,7 +178,7 @@ flowchart LR
   mcp -.-> doctorcheck([doctor])
 
   status --> hub(["Hub over SSH"])
-  status --> engram(["engram binary, local"])
+  doctorcheck --> engram(["engram binary, local"])
   upgrade([upgrade]) --> github(["GitHub releases API"])
   doctorcheck --> http(["Engram HTTP /health"])
   doctorcheck --> hub
@@ -221,7 +218,8 @@ flowchart LR
   p2 --> pm
   p3 --> pm
   pm{{"Project menu"}}
-  pm --> w["Workflow status<br/>status git, unison, engram"]
+  pm --> w["Workflow status<br/>status git, unison"]
+  pm --> d["Diagnose Engram<br/>doctor engram --project"]
   pm --> r["Register project<br/>project add"]
   pm --> s["Inspect registration<br/>project show"]
   pm --> e["Enable or disable<br/>project enable, disable"]
@@ -229,4 +227,6 @@ flowchart LR
 ```
 
 The `Doctor` entry opens a loop: it first runs `doctor engram`, then offers
-Review fixes (`--fix`), Check remote (`--remote`), Run again and Back.
+Review fixes (`--fix`), Check remote (`--remote`), Check a project
+(`--project`, chosen from the enabled registered projects), Check all registered
+projects (`--projects`), Run again and Back.

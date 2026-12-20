@@ -55,14 +55,14 @@ export function openCheckout(dir, folder) {
 }
 
 function projectStatus(args, io) {
-  const channel = ['git', 'unison', 'engram'].includes(args.at(-1)) ? args.pop() : null;
+  const channel = ['git', 'unison'].includes(args.at(-1)) ? args.pop() : null;
   if (args.length > 1 || args[0]?.startsWith('--')) {
-    throw new Error('Usage: project status [name|path] [git|unison|engram] [--json]');
+    throw new Error('Usage: project status [name|path] [git|unison] [--json]');
   }
   const [selector] = args;
   const cwd = selector ? resolveProject(io.dir, selector) : process.cwd();
   const config = loadConfig(io.dir);
-  return runStatus({ channel, cwd, config: config?.values ?? {}, engram: config?.engram }, io);
+  return runStatus({ channel, cwd, config: config?.values ?? {} }, io);
 }
 
 export function projectCommand(args, io) {

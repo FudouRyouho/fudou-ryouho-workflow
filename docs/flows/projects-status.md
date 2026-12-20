@@ -2,7 +2,7 @@
 
 Commands: `project` (list, show, add, discover, enable, disable, status) and
 `status`. Modules: `projects.js`, `status.js`, `status-common.js`,
-`status-git.js`, `status-unison.js`, `status-engram.js`. Back to the
+`status-git.js`, `status-unison.js`. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: know which checkouts exist (a local registry) and report
@@ -29,7 +29,7 @@ path or a path starting with `./`.
 
 ```mermaid
 flowchart TD
-  cmd(["project status [selector] [channel]"]) --> sel{"Selector"}
+  cmd(["project status [selector] [git or unison]"]) --> sel{"Selector"}
   sel -- "path" --> cwd["Use the path<br/>no registration needed"]
   sel -- "name" --> reg["Registry entry must exist and be enabled"]
   reg --> cwd
@@ -41,18 +41,16 @@ flowchart TD
   g -- yes --> git["status-git<br/>origin must be host:projects/NAME/NAME.git<br/>one SSH read of the hub bare repo"]
   run --> u{"Unison channel?<br/>none or unison"}
   u -- yes --> uni["status-unison<br/>local .unison-paths vs hub over SSH<br/>then a read-only unison preview"]
-  run --> e{"Engram channel?<br/>engram, or none when engram.mode is remote"}
-  e -- yes --> eng["status-engram<br/>engram hook resolve-hook-project<br/>local only: no SSH, no HTTP"]
 
   git --> out["Print sections or --json<br/>exit 0, 2 (partial) or 1 (every channel failed)"]
   uni --> out
-  eng --> out
 ```
 
 Notes:
 
-- `status [git|unison] [--path <checkout>]` shares `runStatus` but does not know
-  the `engram` channel and never reads the registry.
+- `status [git|unison] [--path <checkout>]` shares `runStatus` but never reads
+  the registry.
+- Engram identity is not a status channel: `doctor engram --project` and
+  `--projects` own it (see the [Engram flow](engram-diagnosis.md)).
 - GitHub is never contacted: the Hub to GitHub line is the last known state.
-- Only `git` and `unison` use SSH, with `BatchMode=yes` and a trusted host key.
-- An unverified Engram identity exits 2, like other partial results.
+- Both channels use SSH, with `BatchMode=yes` and a trusted host key.

@@ -30,6 +30,15 @@ test('every src module is listed in the module table', () => {
   }
 });
 
+test('the module table lists no module that no longer exists', () => {
+  const table = map.split('## 2. Layers and modules')[1].split('## 3.')[0];
+  const listed = [...table.matchAll(/^\| `([\w-]+\.js)` \|/gm)].map(m => m[1]);
+  assert.ok(listed.length >= 20);
+  for (const file of listed) {
+    assert.ok(fs.existsSync(path.join(root, 'src', file)), file + ' is in docs/architecture.md but not in src/');
+  }
+});
+
 test('top-level menu entries appear in the menu tree', () => {
   const menu = read('src', 'tui.js').split("message: 'What do you want to do?'")[1].split('] });')[0];
   const labels = [...menu.matchAll(/label: '([^']+)'/g)].map(m => m[1]);

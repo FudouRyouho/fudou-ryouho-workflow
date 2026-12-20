@@ -166,3 +166,24 @@ test('standalone status selects an explicit checkout for each channel', async t 
     assert.equal(out.includes('Unison'), channel[0] !== 'git');
   }
 });
+
+test('project status has no engram channel: identity is a doctor scope', async t => {
+  const { repo, root, env, dir } = lab(t);
+  const folder = repo('plain', 'lab@hub:projects/study/study.git');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
+    values: { host: 'lab@hub', hubHome: '~', unisonRemote: '/bin/unison' }, targets: [],
+    engram: { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' },
+  }));
+  const call = async args => {
+    const out = [];
+    const code = await main(['project', 'status', folder, ...args], {
+      env, home: root, log: v => out.push(v), statusSSH: () => 'missing',
+    });
+    return { code, text: out.join('\n') };
+  };
+  const channel = await call(['engram']);
+  assert.equal(channel.code, 1);
+  assert.match(channel.text, /Usage: project status \[name\|path\] \[git\|unison\] \[--json\]/);
+  assert.doesNotMatch((await call([])).text, /Engram/);
+});

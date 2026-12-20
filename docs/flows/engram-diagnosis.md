@@ -1,7 +1,7 @@
 # Flow: Engram diagnosis
 
 Commands: `doctor [engram [--remote|--fix|--projects|--project <name|path>]]`, and the launcher that agents run.
-Modules: `doctor.js`, `engram-agents.js`, `engram-launcher.js`, `status-engram.js`,
+Modules: `doctor.js`, `engram-agents.js`, `engram-launcher.js`, `engram-projects.js`,
 `config.js`, `backup.js`. User guide: [engram.md](../engram.md). Back to the
 [architecture map](../architecture.md).
 
@@ -17,7 +17,6 @@ directory, so the client resolves the project identity and passes `--project`.
 
 | Consumer | Where | Purpose |
 |---|---|---|
-| `statusEngram` | `project status ... engram` | Report the identity of a checkout. |
 | `checkProjects` | `doctor engram --project`, `--projects` | One row per project, from the registry or a selector. |
 | `probeRemote` | `doctor --remote` | Build the SSH probe for the current directory. |
 | launcher process | agent start | Choose `--project` for the remote server. |

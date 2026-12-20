@@ -20,7 +20,7 @@ const HELP = `Run with no arguments in a terminal to open the interactive menu.
 Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
-  fudou-ryouho-workflow project status [name|path] [git|unison|engram] [--json]
+  fudou-ryouho-workflow project status [name|path] [git|unison] [--json]
   fudou-ryouho-workflow project list | show <name|path> | add [path] [--name alias]
   fudou-ryouho-workflow project discover [roots...] [--apply] | enable|disable <name|path>  [--json]
   fudou-ryouho-workflow status [--path <checkout>]  Combined Git and Unison summary; no sync
