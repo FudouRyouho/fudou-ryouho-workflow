@@ -4,7 +4,7 @@ A small CLI that keeps one block of agent rules in sync across rule files such a
 
 ## Status
 
-Version 0.4.0 adds remote Engram diagnostics and selective MCP repair for Codex and Claude Code. Pi is diagnostic-only. Local project management and read-only Git and Unison status remain available.
+Version 0.5.0 separates global and project diagnosis: `doctor engram --project` and `--projects` check the Engram identity of registered projects, and `docs/architecture.md` maps the CLI. Version 0.4.0 added remote Engram diagnostics and selective MCP repair for Codex and Claude Code. Pi is diagnostic-only. Local project management and read-only Git and Unison status remain available.
 
 ## How it works
 
@@ -26,7 +26,7 @@ The CLI injects a rules block between two markers and never touches anything out
 Once a release exists (see [docs/release.md](docs/release.md)):
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.4.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.5.0
 ```
 
 From a clone, run the commands below with `node bin/fudou-ryouho-workflow.js` instead of `fudou-ryouho-workflow`.
