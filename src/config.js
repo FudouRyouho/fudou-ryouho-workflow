@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { VALUE_KEYS } from './render.js';
+import { writeFileAtomic } from './atomic-write.js';
 
 export const CONFIG_VERSION = 1;
 export const SETTING_KEYS = [...VALUE_KEYS, 'backupKeep', 'engram.mode', 'engram.remoteBinary', 'engram.httpEndpoint'];
@@ -67,5 +68,5 @@ export function loadConfig(dir) {
 
 export function saveConfig(dir, config) {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(configPath(dir), `${JSON.stringify({ ...config, version: CONFIG_VERSION }, null, 2)}\n`);
+  writeFileAtomic(configPath(dir), `${JSON.stringify({ ...config, version: CONFIG_VERSION }, null, 2)}\n`);
 }

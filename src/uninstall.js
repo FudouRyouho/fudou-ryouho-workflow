@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { injectSection } from './markers.js';
 import { resolveTarget } from './targets.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { MODULE_IDS } from './sync.js';
 import { cliVersion as readCliVersion } from './version.js';
@@ -25,7 +26,7 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
   const changed = plan.filter((p) => p.status === 'removed');
   if (!dryRun && changed.length) {
     createSnapshot({ dir, files: [...new Set(changed.map((p) => p.file))], cliVersion: cliVersion ?? readCliVersion(), now });
-    for (const p of changed) fs.writeFileSync(p.file, p.after);
+    for (const p of changed) writeFileAtomic(p.file, p.after);
     pruneSnapshots(dir, keep);
   }
   return plan.map(({ file, status }) => ({ file, status }));

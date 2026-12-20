@@ -5,6 +5,7 @@ import { renderModule } from './render.js';
 import { resolveTarget } from './targets.js';
 import { MODULES_DIR } from './paths.js';
 import { cliVersion as readCliVersion } from './version.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 
 export const MODULE_IDS = ['sync-bare'];
@@ -31,7 +32,7 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
     }
     for (const p of changed) {
       fs.mkdirSync(path.dirname(p.file), { recursive: true });
-      fs.writeFileSync(p.file, p.after);
+      writeFileAtomic(p.file, p.after);
     }
     if (existing.length) pruneSnapshots(dir, keep);
   }

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFileAtomic } from './atomic-write.js';
 
 export const MANIFEST = 'manifest.json';
 export const DEFAULT_KEEP = 10;
@@ -88,7 +89,7 @@ export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date() 
     if (existing.length) preRestore = createSnapshot({ dir, files: existing, cliVersion, now }).id;
     for (const p of changed) {
       fs.mkdirSync(path.dirname(p.file), { recursive: true });
-      fs.writeFileSync(p.file, p.content);
+      writeFileAtomic(p.file, p.content);
     }
   }
   return { results: plan.map(({ file, status }) => ({ file, status })), preRestore };
