@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.5.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.5.1
 ```
 
 ## Versioning
@@ -41,6 +41,15 @@ A release is outward-facing: it is created only on the owner's explicit order.
 ## Not verified
 
 - The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.
+
+## v0.5.1: fixes
+
+- Prompts read every answer from one `readline` interface, so `install` and `doctor engram --fix` no longer hang on piped input (#7).
+- `sync`, `uninstall`, `restore`, `config`, the project registry and the doctor repair write files through a temporary file and a rename, keeping the mode and writing through symbolic links (#10).
+- `engines` is now `>=22`: Node 20 is out of support and `npm test` cannot run there (#9). npm only warns on older versions.
+- CI runs the suite on Windows and Ubuntu with Node 22 and 24 (#8).
+
+Checked on the packed tarball installed into a temporary prefix (see v0.5.0): same install, repair and restore cycle.
 
 ## v0.5.0: global and project diagnosis
 
