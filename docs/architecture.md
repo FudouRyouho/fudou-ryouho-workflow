@@ -1,0 +1,226 @@
+# Architecture map
+
+Maintainer map of fudou-ryouho-workflow (FRW). It answers "where does this
+behavior live?" without reading every module. It is an index, not an API
+reference: it stops at commands, modules, files and external systems.
+
+## Keep it true
+
+When you add, rename or remove a command, a module, a top-level menu entry or
+a state file, update this page and the matching flow in the same change.
+`test/docs-map.test.js` fails when a command, a `src/` module or a top-level
+menu entry is missing here. It cannot check the flows, so review them whenever
+a command changes. The maps describe the code as it is, not as it is planned.
+
+Reading order: the responsibilities table, then sections 1 to 4, then the flow
+of the responsibility you are touching.
+
+## Responsibilities
+
+| Question | Commands | Flow |
+|---|---|---|
+| Put the managed rules block into agent files, and undo it | `install`, `sync`, `uninstall`, `backup`, `restore`, `upgrade` | [Rules sync](flows/rules-sync.md) |
+| What is the workflow state of a checkout? | `status`, `project` | [Projects and status](flows/projects-status.md) |
+| Does my Engram setup work, and can it be repaired? | `doctor` | [Engram diagnosis](flows/engram-diagnosis.md) |
+| Where do values and targets live? | `config`, `target` | [State and files](#3-state-and-files) |
+
+## 1. Command map
+
+Every command enters through `cli.js`. The menu is a thin layer: it turns
+answers into argv and calls the same commands, so it cannot behave differently.
+
+| Command | Module | Notes |
+|---|---|---|
+| `install` | `cli.js`, `sync.js`, `config.js` | Asks for missing values, syncs, then saves the config. |
+| `sync` | `sync.js` | `--dry-run` writes nothing. |
+| `uninstall` | `uninstall.js` | `--purge` also deletes config and backups. |
+| `backup` | `backup.js` | `backup list`. |
+| `restore` | `backup.js` | Snapshots the current files first. |
+| `upgrade` | `upgrade.js`, `sync.js` | Check only; `--sync` then syncs. |
+| `config` | `config-cmd.js` | `path`, `show`, `get`, `set`. |
+| `target` | `config-cmd.js` | `list`, `add`, `remove`. |
+| `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
+| `project` | `projects.js` | Registry and `project status`. |
+| `doctor` | `doctor.js` | Engram diagnosis and repair. |
+
+```mermaid
+flowchart LR
+  user([User]) --> cli["cli.js<br/>main(argv)"]
+  cli -- "no argument in a terminal" --> tui["tui.js<br/>runMenu"]
+  tui -- "run(argv): same commands" --> cli
+
+  cli --> install([install])
+  cli --> sync([sync])
+  cli --> uninstall([uninstall])
+  cli --> backup([backup, restore])
+  cli --> upgrade([upgrade])
+  cli --> config([config, target])
+  cli --> status([status])
+  cli --> project([project])
+  cli --> doctor([doctor])
+
+  install --> syncjs["sync.js"]
+  install --> configjs["config.js"]
+  sync --> syncjs
+  upgrade -- "--sync" --> syncjs
+  upgrade --> upgradejs["upgrade.js"]
+  uninstall --> uninstalljs["uninstall.js"]
+  backup --> backupjs["backup.js"]
+  config --> configcmd["config-cmd.js"]
+  status --> statusjs["status.js"]
+  project --> projectsjs["projects.js"]
+  projectsjs -- "project status" --> statusjs
+  doctor --> doctorjs["doctor.js"]
+```
+
+## 2. Layers and modules
+
+Imports flow down the layers. Same-layer imports are limited to these:
+`projects.js` uses `status.js`, `uninstall.js` uses `sync.js` (module ids),
+`status-git.js` and `status-unison.js` use `status-common.js`, and
+`status-engram.js` uses `engram-launcher.js`.
+
+```mermaid
+flowchart TB
+  subgraph L1["Entry"]
+    direction LR
+    bin["bin/fudou-ryouho-workflow.js"]
+    cli["cli.js"]
+    tui["tui.js"]
+    uiclack["ui-clack.js"]
+  end
+  subgraph L2["Commands"]
+    direction LR
+    syncjs["sync.js"]
+    uninstalljs["uninstall.js"]
+    configcmd["config-cmd.js"]
+    upgradejs["upgrade.js"]
+    doctorjs["doctor.js"]
+    projectsjs["projects.js"]
+    statusjs["status.js"]
+  end
+  subgraph L3["Checks and services"]
+    direction LR
+    markers["markers.js"]
+    targets["targets.js"]
+    backup["backup.js"]
+    statuscommon["status-common.js"]
+    statusgit["status-git.js"]
+    statusunison["status-unison.js"]
+    statusengram["status-engram.js"]
+    engramagents["engram-agents.js"]
+    engramlauncher["engram-launcher.js"]
+  end
+  subgraph L4["Foundation"]
+    direction LR
+    config["config.js"]
+    render["render.js"]
+    paths["paths.js"]
+    version["version.js"]
+  end
+  L1 --> L2 --> L3 --> L4
+```
+
+| Module | Layer | Responsibility | Imports |
+|---|---|---|---|
+| `cli.js` | Entry | Parses argv, dispatches every command, prints help. | most modules |
+| `tui.js` | Entry | Interactive menu; builds argv and calls `run`. | `projects`, `config`, `backup`, `targets` |
+| `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
+| `sync.js` | Commands | Renders the rules module and injects it into each target. | `backup`, `markers`, `paths`, `render`, `targets`, `version` |
+| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `backup`, `markers`, `sync`, `targets`, `version` |
+| `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
+| `upgrade.js` | Commands | Release check and local Unison version check. | none |
+| `doctor.js` | Commands | Engram diagnosis and confirmed repair. | `backup`, `config`, `engram-agents`, `engram-launcher`, `version` |
+| `projects.js` | Commands | Project registry and `project status` selection. | `config`, `status`, `status-common` |
+| `status.js` | Commands | Composes the status channels and prints them. | `status-engram`, `status-git`, `status-unison` |
+| `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
+| `targets.js` | Services | Resolves a target to a file path. | none |
+| `backup.js` | Services | Snapshots, listing, pruning and restore. | none |
+| `status-common.js` | Services | Local git, SSH and project-name helpers. | none |
+| `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
+| `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
+| `status-engram.js` | Services | Verified Engram identity of a checkout (local). | `engram-launcher` |
+| `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
+| `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config` |
+| `config.js` | Foundation | Data directory, settings validation, load and save. | `render` |
+| `render.js` | Foundation | Fills the rules template with values. | none |
+| `paths.js` | Foundation | Package and modules locations. | none |
+| `version.js` | Foundation | CLI version from `package.json`. | `paths` |
+
+## 3. State and files
+
+```mermaid
+flowchart LR
+  subgraph data["Data directory (FUDOU_RYOUHO_WORKFLOW_HOME)"]
+    cfg[("config.json")]
+    reg[("projects.json")]
+    bak[("backups/ID/manifest.json")]
+  end
+  subgraph agents["Agent files"]
+    rules["Rules file<br/>~/.claude/CLAUDE.md or --file"]
+    mcp["MCP config<br/>~/.claude.json, ~/.codex/config.toml"]
+  end
+  tpl["modules/sync-bare<br/>rules template"]
+
+  install([install]) -- writes --> cfg
+  config([config, target]) -- writes --> cfg
+  project([project]) -- writes --> reg
+  sync([sync, uninstall, restore]) -- writes --> rules
+  sync -- writes --> bak
+  tpl -.-> sync
+  doctorfix(["doctor --fix"]) -- writes --> mcp
+  doctorfix -- writes --> bak
+  cfg -.-> status([status, doctor, launcher])
+  reg -.-> project
+  mcp -.-> doctorcheck([doctor])
+
+  status --> hub(["Hub over SSH"])
+  status --> engram(["engram binary, local"])
+  upgrade([upgrade]) --> github(["GitHub releases API"])
+  doctorcheck --> http(["Engram HTTP /health"])
+  doctorcheck --> hub
+```
+
+Solid arrows write, dotted arrows read. The hub and the GitHub API are only
+contacted by `status git|unison`, `upgrade` and `doctor --remote`; GitHub is
+never queried by `status`, which shows the last known state.
+
+## 4. Menu tree
+
+The menu has no logic of its own. Each leaf calls the command shown.
+
+```mermaid
+flowchart LR
+  root{{"What do you want to do?"}}
+  root --> mi["Install / reconfigure<br/>install"]
+  root --> ms["Sync the rules<br/>sync, sync --dry-run"]
+  root --> mu["Check for updates<br/>upgrade, upgrade --sync"]
+  root --> md["Doctor<br/>doctor engram, then fixes or remote"]
+  root --> mb["Backups and restore<br/>backup list, restore"]
+  root --> mc["Configuration<br/>config show, config set, targets"]
+  root --> mp["Projects"]
+  root --> mx["Uninstall<br/>uninstall --dry-run, uninstall"]
+  root --> me["Exit"]
+```
+
+```mermaid
+flowchart LR
+  p{{"Projects"}}
+  p --> p1["Open current repository"]
+  p --> p2["Open by path"]
+  p --> p3["Registered projects"]
+  p --> p4["Register a checkout<br/>project add"]
+  p --> p5["Discover in a folder<br/>project discover"]
+  p1 --> pm
+  p2 --> pm
+  p3 --> pm
+  pm{{"Project menu"}}
+  pm --> w["Workflow status<br/>status git, unison, engram"]
+  pm --> r["Register project<br/>project add"]
+  pm --> s["Inspect registration<br/>project show"]
+  pm --> e["Enable or disable<br/>project enable, disable"]
+  pm --> c["Change project"]
+```
+
+The `Doctor` entry opens a loop: it first runs `doctor engram`, then offers
+Review fixes (`--fix`), Check remote (`--remote`), Run again and Back.

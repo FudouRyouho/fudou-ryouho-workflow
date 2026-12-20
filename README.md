@@ -190,6 +190,7 @@ usage, configuration or repository context. Diagnostics go to stdout.
 ## Documentation
 
 - [docs/overview.md](docs/overview.md): goal, principles, components, document map.
+- [docs/architecture.md](docs/architecture.md): maintainer map of commands, layers, state and menus, with a flow per responsibility.
 - `modules/sync-bare/rules.md`: the rules template, the source of truth for commands.
 
 ## Credits
