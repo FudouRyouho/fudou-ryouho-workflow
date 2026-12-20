@@ -30,9 +30,9 @@ flowchart TD
   mode -- "unset or off" --> skip(["Say not configured or off<br/>list the missing config set commands<br/>exit 0"])
   mode -- yes --> val["Validate mode, remoteBinary, httpEndpoint<br/>and the packaged launcher"]
   val --> want["Desired entry:<br/>node + engram-launcher.js + config.json"]
-  want --> rows["Print tools: engram, jq, ssh<br/>inspectAgents: codex, claude, pi"]
+  want --> rows["Global section: tools engram, jq, ssh<br/>and inspectAgents: codex, claude, pi"]
   rows --> extra{"Any argument?"}
-  extra -- yes --> note["Projects section (--project, --projects)<br/>or the repository-identity pointer;<br/>then Session hook: unknown"]
+  extra -- yes --> note["Projects section after Global<br/>(--project, --projects), or the<br/>repository-identity pointer;<br/>then Session hook: unknown"]
   extra -- no --> flag
   note --> flag{"Second argument"}
   flag -- "--remote" --> remote["HTTP /health<br/>probeRemote over SSH"]

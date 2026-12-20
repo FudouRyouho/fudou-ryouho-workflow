@@ -208,3 +208,22 @@ test('doctor --projects with an empty registry says so', async t => {
   assert.equal(code, 0, text);
   assert.match(text, /No registered projects/);
 });
+
+test('doctor output is grouped: Global rows first, then Projects when a project scope is requested', async t => {
+  const { folder, register, run } = projectsFixture(t);
+  register([{ name: 'study', path: folder('study'), enabled: true }]);
+  const identity = () => 'study';
+  const lines = (await run(['doctor', 'engram', '--projects'], [], undefined, { identity })).text.split('\n');
+  const global = lines.indexOf('Global');
+  const projects = lines.indexOf('Projects');
+  assert.ok(global >= 0 && projects > global, lines.join('|'));
+  for (const tool of ['engram', 'jq', 'ssh']) {
+    const at = lines.findIndex(l => l.startsWith('  ' + tool + ': '));
+    assert.ok(at > global && at < projects, tool);
+  }
+  const agent = lines.findIndex(l => /^ {2}(codex|claude|pi): /.test(l));
+  assert.ok(agent > global && agent < projects);
+  const plain = (await run(['doctor'])).text.split('\n');
+  assert.ok(plain.includes('Global'));
+  assert.equal(plain.includes('Projects'), false);
+});

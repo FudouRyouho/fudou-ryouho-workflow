@@ -130,12 +130,13 @@ export async function doctor(args, io) {
   const projectRows = flag === '--projects' || flag === '--project'
     ? checkProjects(dir,{selector,env,identity}) : null;
   log('Engram — remote');
+  log('Global');
   for (const tool of ['engram','jq','ssh']) {
     const args = tool === 'ssh' ? ['-V'] : [tool === 'engram' ? 'version' : '--version'];
     const result = spawnSync(tool,args,{env,encoding:'utf8',timeout:3000,windowsHide:true});
-    log(tool + ': ' + (result.status === 0 ? 'ok' : 'issue (not available)'));
+    log('  ' + tool + ': ' + (result.status === 0 ? 'ok' : 'issue (not available)'));
   }
-  for (const row of rows) log(row.name + ': ' + row.status + ' — ' + row.detail);
+  for (const row of rows) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
   if (args.length) {
     if (projectRows) {
       log('Projects');
