@@ -12,15 +12,16 @@ npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.5.1
 
 ## Versioning
 
-Semantic versioning, tags named `vX.Y.Z`. While the major version is 0, a minor bump may change behavior. The version lives in `package.json` only.
+Semantic versioning, tags named `vX.Y.Z` (lightweight, created by GitHub when the release is published; v0.1.0 to v0.4.0 are annotated). While the major version is 0, a minor bump may change behavior. The version lives in `package.json` only.
 
 ## Release process
 
-1. Tests pass: `npm test`.
-2. Everything intended is committed on `main`, and `main` is on GitHub ("push local", then "push remoto").
-3. `npm version <patch|minor|major>` bumps `package.json` and creates the commit and the `vX.Y.Z` tag.
-4. Push the commit and the tag to GitHub through the hub, with an explicit "push remoto" naming the branch and the tag.
-5. `gh release create vX.Y.Z --generate-notes`.
+1. Branch `release/vX.Y.Z` from `main`. Tests pass: `npm test`.
+2. `npm version <patch|minor|major> --no-git-tag-version`, then commit as `chore(release): X.Y.Z` together with the notes for this version in this file.
+3. Check the packed tarball (see Verified below), push the branch ("push local", then "push remoto") and open the pull request.
+4. After the checks pass and the owner approves, merge the pull request and pull the merge commit back to the hub and the PC ("pull remoto", then "pull local").
+5. `gh release create vX.Y.Z --target <merge commit> --generate-notes`. GitHub creates the tag on that commit, so no tag is pushed through the hub.
+6. Delete the release branch locally, on the hub and on GitHub.
 
 A release is outward-facing: it is created only on the owner's explicit order.
 
@@ -37,6 +38,9 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - On Windows the global command is found from a fresh terminal: npm puts the shim in `%APPDATA%\npm`, which the Node installer already adds to the PATH.
 - `upgrade` against the real GitHub API reports the installed version as the latest.
 - The complete flow, run once for v0.2.0: release branch, pull request, merge commit, pull back to the hub and the PC, annotated tag, GitHub release.
+
+- Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
+- CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 
 ## Not verified
 
