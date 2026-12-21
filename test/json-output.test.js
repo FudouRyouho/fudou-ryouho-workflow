@@ -83,3 +83,38 @@ test('project status keeps its exit code inside the envelope', async t => {
   assert.equal(status.body.ok, status.code === 0);
   assert.equal('code' in status.body.data, false);
 });
+
+test('status --json answers with the envelope, exit code included', async t => {
+  const run = lab(t);
+  for (const argv of [['status', '--json'], ['status', 'git', '--json'], ['status', '--path', os.tmpdir(), '--json']]) {
+    const result = await run(argv, { statusSSH: () => { throw new Error('no ssh'); } });
+    assert.equal(result.body.schema, 1, argv.join(' '));
+    assert.equal(result.body.code, result.code);
+    assert.equal(result.body.ok, result.code === 0);
+    assert.equal('code' in result.body.data, false);
+  }
+  const bad = await run(['status', '--bogus', '--json']);
+  assert.equal(bad.code, 1);
+  assert.match(bad.body.error, /Usage/);
+});
+
+test('config show --json answers with the envelope; other config commands refuse it', async t => {
+  const run = lab(t);
+  const shown = await run(['config', 'show', '--json']);
+  assert.equal(shown.code, 0);
+  assert.equal(shown.body.data.values.host, 'u@h');
+  assert.equal(shown.body.data.version, 1);
+  const get = await run(['config', 'get', 'host', '--json']);
+  assert.equal(get.code, 1);
+  assert.match(get.body.error, /config show/);
+});
+
+test('config show --json without a config is an error envelope', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'frw json '));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const logs = [];
+  const code = await main(['config', 'show', '--json'], { home, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home }, log: s => logs.push(s) });
+  assert.equal(code, 1);
+  assert.equal(JSON.parse(logs.join('\n')).ok, false);
+  assert.match(JSON.parse(logs.join('\n')).error, /install/);
+});

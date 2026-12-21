@@ -2,17 +2,20 @@ import path from 'node:path';
 import { configPath, loadConfig, saveConfig, setting, SETTING_KEYS, validateSetting } from './config.js';
 import { resolveTarget } from './targets.js';
 import { resolveKeep } from './backup.js';
+import { jsonResult, jsonError } from './json-output.js';
 
 const NO_CONFIG = 'No config found. Run "install" first.';
 
 export function configCommand(args, { dir, log }) {
-  const [sub, ...rest] = args;
+  const json = args.includes('--json');
+  const [sub, ...rest] = args.filter(a => a !== '--json');
+  if (json && sub !== 'show') throw new Error('--json is only supported by "config show".');
   if (sub === 'path' && rest.length === 0) { log(configPath(dir)); return 0; }
   if (!['show', 'get', 'set'].includes(sub)) return null;
   const config = loadConfig(dir);
-  if (!config) { log(NO_CONFIG); return 1; }
+  if (!config) { log(json ? jsonError(NO_CONFIG) : NO_CONFIG); return 1; }
 
-  if (sub === 'show' && rest.length === 0) { log(JSON.stringify(config, null, 2)); return 0; }
+  if (sub === 'show' && rest.length === 0) { log(json ? jsonResult(0, config) : JSON.stringify(config, null, 2)); return 0; }
   if (sub === 'get' && rest.length === 1) {
     const [key] = rest;
     if (!SETTING_KEYS.includes(key)) { log(`Error: Unknown key "${key}". Keys: ${SETTING_KEYS.join(', ')}.`); return 1; }
