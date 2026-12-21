@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.5.1
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.6.0
 ```
 
 ## Versioning
@@ -45,6 +45,16 @@ A release is outward-facing: it is created only on the owner's explicit order.
 ## Not verified
 
 - The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.
+
+## v0.6.0: one JSON contract
+
+- Every `--json` command answers with `{ schema, ok, code, data }` or `{ schema, ok, code, error }`; the shapes are in `docs/json.md`.
+- **Breaking, while on 0.x:** the JSON of `project list|show|add|discover|enable|disable|status` is wrapped in that envelope, and its error form `{ error, code }` is now `{ schema, ok, code, error }`. Read `data`. The menu was migrated.
+- New `--json`: `status`, `doctor`, `upgrade` and `config show`. `doctor --fix` and `upgrade --sync` refuse it. `doctor` rows never include the files behind them.
+- `doctor` and `upgrade` compute their result as data and print it separately; their text output is unchanged. The launcher and the status probes share one set of ssh options.
+- `docs/release.md` describes the release flow used since v0.5.0.
+
+Checked on the packed tarball installed into a temporary prefix with an isolated home: `project list --json`, `config show --json` and `doctor --json` answer with the envelope, and the text commands print as before.
 
 ## v0.5.1: fixes
 
