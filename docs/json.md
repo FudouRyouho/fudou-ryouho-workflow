@@ -1,6 +1,6 @@
 # JSON output
 
-`--json` is accepted by `project` (every subcommand), `doctor` and `upgrade`. The command prints one line of JSON and nothing else.
+`--json` is accepted by `project` (every subcommand), `status`, `doctor`, `upgrade` and `config show`. The command prints one line of JSON and nothing else.
 
 ## Envelope
 
@@ -20,11 +20,14 @@
 | --- | --- |
 | `project list`, `project discover` | `{ roots, projects }` |
 | `project show`, `add`, `enable`, `disable` | one project |
-| `project status` | `{ name, git, unison }` (a channel not asked for is absent) |
+| `project status`, `status` | `{ name, git, unison }` (a channel not asked for is absent) |
+| `config show` | the stored config: `{ values, targets, version, ... }` |
 | `doctor` | `{ configured: false, mode, setup }` when Engram is off or unset |
 | `doctor engram` | `{ configured: true, tools, agents, projects, remote }` |
 | `upgrade` | `{ cli, unison }` |
 
 In `doctor engram`, `projects` is `null` unless `--projects` or `--project` is given, and `remote` is `null` unless `--remote` is given. `agents` and `projects` rows carry only `name`, `status` and `detail`; the files behind them are never included.
 
-`doctor --fix` and `upgrade --sync` refuse `--json`: they ask questions or write files.
+`doctor --fix` and `upgrade --sync` refuse `--json`: they ask questions or write files. So do `config get` and `config set`; only `config show` has a machine form.
+
+Without `--json`, `config show` keeps printing the stored file, indented, as a human view. That output is not part of this contract.

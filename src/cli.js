@@ -24,11 +24,11 @@ Usage:
   fudou-ryouho-workflow project status [name|path] [git|unison] [--json]
   fudou-ryouho-workflow project list | show <name|path> | add [path] [--name alias]
   fudou-ryouho-workflow project discover [roots...] [--apply] | enable|disable <name|path>  [--json]
-  fudou-ryouho-workflow status [--path <checkout>]  Combined Git and Unison summary; no sync
+  fudou-ryouho-workflow status [--path <checkout>] [--json]  Combined Git and Unison summary; no sync
   fudou-ryouho-workflow status unison [--path <checkout>]  Compare manifests and preview private changes; no sync
   fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
-  fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
+  fudou-ryouho-workflow config path|show [--json]|get <key>|set <key> <value>
   fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]] [--json]  Local checks, project identity, remote probes or confirmed repair
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
   fudou-ryouho-workflow uninstall [--dry-run] [--purge] [--target claude|--file <path>]...
@@ -39,7 +39,7 @@ Usage:
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
 // Commands that answer with the JSON envelope when given --json.
-const JSON_COMMANDS = ['project', 'doctor', 'upgrade'];
+const JSON_COMMANDS = ['project', 'status', 'doctor', 'upgrade', 'config'];
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 
@@ -111,12 +111,13 @@ export async function main(argv, io = {}) {
     if (cmd === 'doctor') return await doctor(rest.filter((a) => a !== '--json'), { ...io, dir, home, env, log, ask, json: rest.includes('--json') });
     if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
     if (cmd === 'status') {
-      const channel = ['git', 'unison'].includes(rest[0]) ? rest.shift() : undefined;
-      if (rest.length && (rest.length !== 2 || rest[0] !== '--path' || !rest[1] || rest[1].startsWith('--'))) {
-        throw new Error('Usage: fudou-ryouho-workflow status git | status unison | status [--path <checkout>]');
+      const args = rest.filter((a) => a !== '--json');
+      const channel = ['git', 'unison'].includes(args[0]) ? args.shift() : undefined;
+      if (args.length && (args.length !== 2 || args[0] !== '--path' || !args[1] || args[1].startsWith('--'))) {
+        throw new Error('Usage: fudou-ryouho-workflow status git | status unison | status [--path <checkout>] [--json]');
       }
-      const cwd = rest.length ? path.resolve(rest[1]) : io.cwd;
-      return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log });
+      const cwd = args.length ? path.resolve(args[1]) : io.cwd;
+      return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log, json: rest.includes('--json') });
     }
     if (cmd === 'sync') {
       const { dryRun } = parse(rest);
