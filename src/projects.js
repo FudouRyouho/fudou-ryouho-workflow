@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { runStatus } from './status.js';
+import { jsonResult } from './json-output.js';
 import { gitAt } from './status-common.js';
 import { key, validName, load, save, inspect, candidate, describe, select, resolveProject } from './registry.js';
 
@@ -28,7 +29,7 @@ function discover(registry, roots, apply) {
 }
 
 function report(result, json, log) {
-  if (json) log(JSON.stringify(result));
+  if (json) log(jsonResult(0, result));
   else if (!result.projects.length) log('No projects found.');
   else for (const p of result.projects) {
     const flags = [p.kind, p.enabled ? 'enabled' : 'disabled'];
@@ -104,6 +105,6 @@ export function projectCommand(args, io) {
   } else usage();
   if (action !== 'show') save(dir, registry);
   const [row] = describe([project]);
-  if (json) { log(JSON.stringify(row)); return 0; }
+  if (json) { log(jsonResult(0, row)); return 0; }
   return report({ projects: [row] }, false, log);
 }

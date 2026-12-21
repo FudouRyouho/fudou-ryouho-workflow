@@ -118,6 +118,7 @@ flowchart TB
     render["render.js"]
     atomic["atomic-write.js"]
     sshopts["ssh-options.js"]
+    jsonout["json-output.js"]
     paths["paths.js"]
     version["version.js"]
   end
@@ -133,9 +134,9 @@ flowchart TB
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `markers`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
-| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `version` |
-| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `registry`, `status`, `status-common` |
-| `status.js` | Commands | Composes the status channels and prints them. | `status-git`, `status-unison` |
+| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
+| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `json-output`, `registry`, `status`, `status-common` |
+| `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
@@ -149,6 +150,7 @@ flowchart TB
 | `config.js` | Foundation | Data directory, settings validation, load and save. | `atomic-write`, `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
 | `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. | none |
+| `json-output.js` | Foundation | The one JSON envelope every `--json` command answers with (see `docs/json.md`). | none |
 | `ssh-options.js` | Foundation | The ssh options every call shares, plus the isolated set used by status probes. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |
 | `version.js` | Foundation | CLI version from `package.json`. | `paths` |

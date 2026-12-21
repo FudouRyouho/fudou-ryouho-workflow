@@ -1,5 +1,6 @@
 import { formatGit, statusGit } from './status-git.js';
 import { statusUnison } from './status-unison.js';
+import { jsonResult } from './json-output.js';
 
 function inspect(check, values, io) {
   try { return check(values, io); }
@@ -30,7 +31,7 @@ export function runStatus({ channel, cwd, config }, io) {
   const results = [git, unison].filter(Boolean);
   const code = results.every(r => r.code === 1) ? 1 : results.some(r => r.code) ? 2 : 0;
   const report = { name: git?.name ?? unison?.name, git, unison, code };
-  if (io.json) io.log(JSON.stringify(report));
+  if (io.json) io.log(jsonResult(code, { name: report.name, git, unison }));
   else if (channel && results[0].error) io.log('Error: ' + results[0].error);
   else print(report, io.log);
   return code;

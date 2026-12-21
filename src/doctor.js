@@ -10,6 +10,7 @@ import { checkProjects } from './engram-projects.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { cliVersion } from './version.js';
+import { jsonResult } from './json-output.js';
 
 const launcher = fileURLToPath(new URL('./engram-launcher.js', import.meta.url));
 
@@ -135,6 +136,9 @@ export function diagnose(config, io, {flag,selector} = {}) {
   return {tools,agents,projects};
 }
 
+// Only what a reader needs: the agent rows also hold the files' contents.
+const plain = rows => rows.map(({name,status,detail}) => ({name,status,detail}));
+
 function printReport({tools,agents,projects}, scoped, log) {
   log('Engram — remote');
   log('Global');
@@ -150,10 +154,15 @@ function printReport({tools,agents,projects}, scoped, log) {
 }
 
 export async function doctor(args, io) {
-  const {dir,env,home,log,cwd = process.cwd()} = io;
+  const {dir,env,home,log,cwd = process.cwd(),json} = io;
   const parsed = parse(args);
+  if (json && parsed.flag === '--fix') throw new Error('--json cannot be combined with --fix.');
   const config = loadConfig(dir);
   if (!config?.engram?.mode || config.engram.mode === 'off') {
+    if (json) {
+      log(jsonResult(0,{configured:false,mode:config?.engram?.mode ?? null,setup:setupHint(config?.engram).map(line => line.trim())}));
+      return 0;
+    }
     log('Engram: ' + (config?.engram?.mode === 'off' ? 'off' : 'not configured') + ' (checks skipped).');
     log('To enable them:');
     for (const line of setupHint(config?.engram)) log(line);
@@ -166,6 +175,11 @@ export async function doctor(args, io) {
   if (!fs.existsSync(launcher)) throw new Error('Missing packaged launcher; reinstall FRW.');
   const inspect = () => inspectAgents({home,env,config,desired:launcherSetting(dir)});
   const report = diagnose(config,io,parsed);
+  if (json) {
+    const remote = parsed.flag === '--remote' ? await checkRemote(config,{cwd,env}) : null;
+    log(jsonResult(0,{configured:true,tools:report.tools,agents:plain(report.agents),projects:report.projects && plain(report.projects),remote}));
+    return 0;
+  }
   printReport(report,args.length > 0,log);
   if (parsed.flag === '--remote') printRemote(await checkRemote(config,{cwd,env}),log);
   else log('Remote checks: skipped');

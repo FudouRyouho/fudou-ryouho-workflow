@@ -14,6 +14,7 @@ import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
 import { cliVersion } from './version.js';
+import { jsonResult, jsonError } from './json-output.js';
 
 const HELP = `Run with no arguments in a terminal to open the interactive menu.
 
@@ -28,14 +29,17 @@ Usage:
   fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show|get <key>|set <key> <value>
-  fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]]  Local checks, project identity, remote probes or confirmed repair
+  fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]] [--json]  Local checks, project identity, remote probes or confirmed repair
   fudou-ryouho-workflow target list|add|remove claude|--file <path>
   fudou-ryouho-workflow uninstall [--dry-run] [--purge] [--target claude|--file <path>]...
   fudou-ryouho-workflow backup list
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
-  fudou-ryouho-workflow upgrade [--sync]      check only: new release, local Unison; --sync then syncs
+  fudou-ryouho-workflow upgrade [--sync | --json]  check only: new release, local Unison; --sync then syncs
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
+
+// Commands that answer with the JSON envelope when given --json.
+const JSON_COMMANDS = ['project', 'doctor', 'upgrade'];
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 
@@ -104,7 +108,7 @@ export async function main(argv, io = {}) {
       };
       return await runMenu({ ui, run, dir, home });
     }
-    if (cmd === 'doctor') return await doctor(rest, { ...io, dir, home, env, log, ask });
+    if (cmd === 'doctor') return await doctor(rest.filter((a) => a !== '--json'), { ...io, dir, home, env, log, ask, json: rest.includes('--json') });
     if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
     if (cmd === 'status') {
       const channel = ['git', 'unison'].includes(rest[0]) ? rest.shift() : undefined;
@@ -162,13 +166,18 @@ export async function main(argv, io = {}) {
       return 0;
     }
     if (cmd === 'upgrade') {
-      const opts = parse(rest);
+      const json = rest.includes('--json');
+      const opts = parse(rest.filter((a) => a !== '--json'));
+      if (json && opts.sync) throw new Error('--json cannot be combined with --sync.');
       const config = loadConfig(dir);
       if (opts.sync && !config) { log('No config found. Run "install" first.'); return 1; }
       const pkg = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8'));
       const slug = repoSlug(pkg);
-      printCli(await checkCli({ current: io.version ?? pkg.version, slug, fetchLatest: io.fetchLatest ?? defaultFetchLatest(slug) }), log);
-      printUnison(checkUnison({ run: io.run ?? defaultRun, unisonRemote: config?.values?.unisonRemote }), log);
+      const cli = await checkCli({ current: io.version ?? pkg.version, slug, fetchLatest: io.fetchLatest ?? defaultFetchLatest(slug) });
+      const unison = checkUnison({ run: io.run ?? defaultRun, unisonRemote: config?.values?.unisonRemote });
+      if (json) { log(jsonResult(0, { cli, unison })); return 0; }
+      printCli(cli, log);
+      printUnison(unison, log);
       if (opts.sync) report(log, syncAll({ config, dir, home, env, platform, dryRun: false }), false);
       return 0;
     }
@@ -196,7 +205,7 @@ export async function main(argv, io = {}) {
     log(HELP);
     return 1;
   } catch (err) {
-    if (cmd === 'project' && rest.includes('--json')) log(JSON.stringify({ error: err.message, code: 1 }));
+    if (JSON_COMMANDS.includes(cmd) && rest.includes('--json')) log(jsonError(err.message));
     else log('Error: ' + err.message);
     return 1;
   } finally {
