@@ -28,6 +28,6 @@
 
 In `doctor engram`, `projects` is `null` unless `--projects` or `--project` is given, and `remote` is `null` unless `--remote` is given. `agents` and `projects` rows carry only `name`, `status` and `detail`; the files behind them are never included.
 
-`doctor --fix` and `upgrade --sync` refuse `--json`: they ask questions or write files. So do `config get` and `config set`; only `config show` has a machine form.
+`doctor --fix` and `upgrade --sync` refuse `--json`: they ask questions or write files. Only `config show` has a machine form; for `config get`, `set` and `path`, `--json` is an ordinary argument.
 
 Without `--json`, `config show` keeps printing the stored file, indented, as a human view. That output is not part of this contract.

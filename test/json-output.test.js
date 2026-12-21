@@ -98,15 +98,12 @@ test('status --json answers with the envelope, exit code included', async t => {
   assert.match(bad.body.error, /Usage/);
 });
 
-test('config show --json answers with the envelope; other config commands refuse it', async t => {
+test('config show --json answers with the envelope', async t => {
   const run = lab(t);
   const shown = await run(['config', 'show', '--json']);
   assert.equal(shown.code, 0);
   assert.equal(shown.body.data.values.host, 'u@h');
   assert.equal(shown.body.data.version, 1);
-  const get = await run(['config', 'get', 'host', '--json']);
-  assert.equal(get.code, 1);
-  assert.match(get.body.error, /config show/);
 });
 
 test('config show --json without a config is an error envelope', async t => {
@@ -117,4 +114,22 @@ test('config show --json without a config is an error envelope', async t => {
   assert.equal(code, 1);
   assert.equal(JSON.parse(logs.join('\n')).ok, false);
   assert.match(JSON.parse(logs.join('\n')).error, /install/);
+});
+
+test('--json is a flag only for config show: elsewhere it stays an ordinary argument', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'frw json '));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ values: { host: 'u@h', hubHome: '/h' }, targets: [] }));
+  const run = async argv => {
+    const logs = [];
+    const code = await main(argv, { home, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home }, log: s => logs.push(s) });
+    return { code, text: logs.join('\n') };
+  };
+  assert.equal((await run(['config', 'set', 'host', '--json'])).code, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'))).values.host, '--json');
+  for (const argv of [['config', 'get', 'host', '--json'], ['config', 'path', '--json']]) {
+    const result = await run(argv);
+    assert.equal(result.code, 1, argv.join(' '));
+    assert.match(result.text, /^Run with no arguments/);
+  }
 });

@@ -7,9 +7,9 @@ import { jsonResult, jsonError } from './json-output.js';
 const NO_CONFIG = 'No config found. Run "install" first.';
 
 export function configCommand(args, { dir, log }) {
-  const json = args.includes('--json');
-  const [sub, ...rest] = args.filter(a => a !== '--json');
-  if (json && sub !== 'show') throw new Error('--json is only supported by "config show".');
+  // Only `config show` takes --json; elsewhere it stays an ordinary argument (a value can be "--json").
+  const json = args[0] === 'show' && args.includes('--json');
+  const [sub, ...rest] = json ? args.filter(a => a !== '--json') : args;
   if (sub === 'path' && rest.length === 0) { log(configPath(dir)); return 0; }
   if (!['show', 'get', 'set'].includes(sub)) return null;
   const config = loadConfig(dir);
