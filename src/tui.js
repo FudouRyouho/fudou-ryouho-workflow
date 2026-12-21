@@ -182,7 +182,7 @@ export async function runMenu({ ui, run, dir, home }) {
       if (!result.code && action !== 'show') {
         const updated = await run(['project', 'show', project.path, '--json']);
         if (updated.code) asked('Registration', updated);
-        else project = JSON.parse(updated.text);
+        else project = JSON.parse(updated.text).data;
       }
     }
   };
@@ -191,7 +191,7 @@ export async function runMenu({ ui, run, dir, home }) {
     for (;;) {
       const list = await run(['project', 'list', '--json']);
       if (list.code) return asked('Projects', list);
-      const { projects } = JSON.parse(list.text);
+      const { projects } = JSON.parse(list.text).data;
       if (!projects.length) return ui.show('Projects', 'No projects found.', false);
       const options = projects.map(p => ({
         label: p.name, value: p.path, hint: (p.enabled ? '' : 'disabled · ') + p.path,
@@ -245,7 +245,7 @@ export async function runMenu({ ui, run, dir, home }) {
   const pickProject = async () => {
     const list = await run(['project', 'list', '--json']);
     if (list.code) { asked('Projects', list); return undefined; }
-    const options = JSON.parse(list.text).projects.filter(p => p.enabled)
+    const options = JSON.parse(list.text).data.projects.filter(p => p.enabled)
       .map(p => ({ label: p.name, value: p.path, hint: p.path }));
     if (!options.length) { ui.show('Projects', 'No enabled registered projects.', false); return undefined; }
     const chosen = await ui.select({ message: 'Registered projects', options: [...options, back] });

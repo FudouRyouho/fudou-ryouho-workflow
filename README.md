@@ -98,7 +98,8 @@ directories stay registered. Disabling never modifies a checkout.
 A recognized hub origin supplies the default name; otherwise the directory
 name is a local label, not proof of a remote. If names or origin URLs collide,
 select an absolute path or a path beginning with `./`. Use `--json` for
-machine-readable results without remote URLs.
+machine-readable results without remote URLs; the shape is described in
+[docs/json.md](docs/json.md).
 
 ### Inspect a project from any directory
 

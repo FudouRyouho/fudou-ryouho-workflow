@@ -29,7 +29,7 @@ function lab(t) {
     assert.equal(result.status, code, result.stdout);
     return result.stdout;
   }
-  const json = (...args) => JSON.parse(run([...args, '--json']));
+  const json = (...args) => JSON.parse(run([...args, '--json'])).data;
   return { root, dir, file, env, git, repo, run, json };
 }
 
@@ -116,12 +116,13 @@ test('project status selects a named checkout without changing cwd and rejects d
     return JSON.parse(out.join('\n'));
   };
   const gitOnly = await invoke(['study', 'git'], 2);
-  assert.equal(gitOnly.git.branch, 'master');
-  assert.equal(gitOnly.git.pcHub, 'Missing hub branch');
-  assert.equal(gitOnly.unison, undefined);
+  assert.equal(gitOnly.data.git.branch, 'master');
+  assert.equal(gitOnly.data.git.pcHub, 'Missing hub branch');
+  assert.equal(gitOnly.data.unison, undefined);
+  assert.equal(gitOnly.code, 2);
   const combined = await invoke([folder], 2);
-  assert.deepEqual(combined.git, gitOnly.git);
-  assert.match(combined.unison.files, /local manifest missing/);
+  assert.deepEqual(combined.data.git, gitOnly.data.git);
+  assert.match(combined.data.unison.files, /local manifest missing/);
   run(['disable', 'study']);
   assert.match((await invoke(['study'], 1)).error, /disabled/i);
   assert.equal(calls, 2);
