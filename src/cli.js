@@ -8,7 +8,7 @@ import path from 'node:path';
 import { dataDir, loadConfig, saveConfig, validateSetting } from './config.js';
 import { configCommand, targetCommand } from './config-cmd.js';
 import { syncAll } from './sync.js';
-import { checkCli, checkUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
+import { checkCli, checkUnison, printCli, printUnison, defaultFetchLatest, defaultRun, repoSlug } from './upgrade.js';
 import { PACKAGE_JSON } from './paths.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
@@ -167,8 +167,8 @@ export async function main(argv, io = {}) {
       if (opts.sync && !config) { log('No config found. Run "install" first.'); return 1; }
       const pkg = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8'));
       const slug = repoSlug(pkg);
-      await checkCli({ current: io.version ?? pkg.version, slug, fetchLatest: io.fetchLatest ?? defaultFetchLatest(slug), log });
-      checkUnison({ run: io.run ?? defaultRun, unisonRemote: config?.values?.unisonRemote, log });
+      printCli(await checkCli({ current: io.version ?? pkg.version, slug, fetchLatest: io.fetchLatest ?? defaultFetchLatest(slug) }), log);
+      printUnison(checkUnison({ run: io.run ?? defaultRun, unisonRemote: config?.values?.unisonRemote }), log);
       if (opts.sync) report(log, syncAll({ config, dir, home, env, platform, dryRun: false }), false);
       return 0;
     }
