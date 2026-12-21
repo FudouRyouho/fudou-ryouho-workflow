@@ -84,17 +84,25 @@ async function repair(rows, inspect, config, io) {
   pruneSnapshots(dir,keep);
 }
 
-async function remoteChecks(config, {log,cwd,env}) {
+// Network checks; they return data and print nothing.
+async function checkRemote(config, {cwd,env}) {
+  let http;
   try {
     const response = await fetch(new URL('/health',config.engram.httpEndpoint), {
       redirect:'error',signal:AbortSignal.timeout(5000),
     });
     await response.body?.cancel();
-    log('HTTP: ' + (response.ok ? 'ok' : 'issue (' + response.status + ')'));
-  } catch { log('HTTP: unknown (unreachable)'); }
-  try {
-    log('Remote MCP: ok — ' + await probeRemote(config,cwd,env));
-  } catch (err) { log('Remote MCP: unknown — ' + err.message); }
+    http = response.ok ? {status:'ok'} : {status:'issue',code:response.status};
+  } catch { http = {status:'unknown',reason:'unreachable'}; }
+  let mcp;
+  try { mcp = {status:'ok',detail:await probeRemote(config,cwd,env)}; }
+  catch (err) { mcp = {status:'unknown',detail:err.message}; }
+  return {http,mcp};
+}
+
+function printRemote({http,mcp}, log) {
+  log('HTTP: ' + (http.status === 'ok' ? 'ok' : http.status === 'issue' ? 'issue (' + http.code + ')' : 'unknown (' + http.reason + ')'));
+  log('Remote MCP: ' + mcp.status + ' — ' + mcp.detail);
 }
 
 const USAGE = 'Usage: doctor [engram [--remote|--fix|--projects|--project <name|path>]]';
@@ -110,9 +118,40 @@ function parse(args) {
   throw new Error(USAGE);
 }
 
+const TOOLS = [['engram',['version']],['jq',['--version']],['ssh',['-V']]];
+
+const launcherSetting = dir => ({command:process.execPath,args:[launcher,path.resolve(configPath(dir))]});
+
+// Local, read-only checks as data. Callers decide how to show them.
+export function diagnose(config, io, {flag,selector} = {}) {
+  const {dir,env,home,identity} = io;
+  const agents = inspectAgents({home,env,config,desired:launcherSetting(dir)});
+  const projects = flag === '--projects' || flag === '--project'
+    ? checkProjects(dir,{selector,env,identity}) : null;
+  const tools = TOOLS.map(([name,args]) => {
+    const result = spawnSync(name,args,{env,encoding:'utf8',timeout:3000,windowsHide:true});
+    return {name,available:result.status === 0};
+  });
+  return {tools,agents,projects};
+}
+
+function printReport({tools,agents,projects}, scoped, log) {
+  log('Engram — remote');
+  log('Global');
+  for (const tool of tools) log('  ' + tool.name + ': ' + (tool.available ? 'ok' : 'issue (not available)'));
+  for (const row of agents) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
+  if (!scoped) return;
+  if (projects) {
+    log('Projects');
+    if (!projects.length) log('  No registered projects.');
+    for (const row of projects) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
+  } else log('Repository identity: run "doctor engram --project <name|path>" or "doctor engram --projects"');
+  log('Session hook: unknown (requires host confirmation)');
+}
+
 export async function doctor(args, io) {
-  const {dir,env,home,log,cwd = process.cwd(),identity} = io;
-  const {flag,selector} = parse(args);
+  const {dir,env,home,log,cwd = process.cwd()} = io;
+  const parsed = parse(args);
   const config = loadConfig(dir);
   if (!config?.engram?.mode || config.engram.mode === 'off') {
     log('Engram: ' + (config?.engram?.mode === 'off' ? 'off' : 'not configured') + ' (checks skipped).');
@@ -125,29 +164,11 @@ export async function doctor(args, io) {
   }
   remoteArgs(config,'validation');
   if (!fs.existsSync(launcher)) throw new Error('Missing packaged launcher; reinstall FRW.');
-  const desired = {command:process.execPath,args:[launcher,path.resolve(configPath(dir))]};
-  const inspect = () => inspectAgents({home,env,config,desired});
-  const rows = inspect();
-  const projectRows = flag === '--projects' || flag === '--project'
-    ? checkProjects(dir,{selector,env,identity}) : null;
-  log('Engram — remote');
-  log('Global');
-  for (const tool of ['engram','jq','ssh']) {
-    const args = tool === 'ssh' ? ['-V'] : [tool === 'engram' ? 'version' : '--version'];
-    const result = spawnSync(tool,args,{env,encoding:'utf8',timeout:3000,windowsHide:true});
-    log('  ' + tool + ': ' + (result.status === 0 ? 'ok' : 'issue (not available)'));
-  }
-  for (const row of rows) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
-  if (args.length) {
-    if (projectRows) {
-      log('Projects');
-      if (!projectRows.length) log('  No registered projects.');
-      for (const row of projectRows) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
-    } else log('Repository identity: run "doctor engram --project <name|path>" or "doctor engram --projects"');
-    log('Session hook: unknown (requires host confirmation)');
-  }
-  if (flag === '--remote') await remoteChecks(config,{...io,cwd});
+  const inspect = () => inspectAgents({home,env,config,desired:launcherSetting(dir)});
+  const report = diagnose(config,io,parsed);
+  printReport(report,args.length > 0,log);
+  if (parsed.flag === '--remote') printRemote(await checkRemote(config,{cwd,env}),log);
   else log('Remote checks: skipped');
-  if (flag === '--fix') await repair(rows,inspect,config,io);
+  if (parsed.flag === '--fix') await repair(report.agents,inspect,config,io);
   return 0;
 }
