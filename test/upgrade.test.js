@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
-import { compareVersions } from '../src/upgrade.js';
+import { compareVersions, checkCli, checkUnison } from '../src/upgrade.js';
 
 const vals = ['--host', 'u@h', '--gh-user', 'gh', '--unison-remote', '/opt/unison-2.54.0/unison', '--hub-home', '/home/hubuser'];
 
@@ -103,4 +103,18 @@ test('upgrade --sync without config fails with the install hint', async () => {
     assert.equal(await s.run(['upgrade', '--sync']), 1);
     assert.ok(s.out.some((l) => /install/.test(l)));
   } finally { s.rm(); }
+});
+
+test('checkCli and checkUnison return data and print nothing', async () => {
+  const fetchOk = (tag) => async () => tag;
+  assert.deepEqual(await checkCli({ current: '0.1.0', slug: 'o/r', fetchLatest: fetchOk('v0.2.0') }),
+    { current: '0.1.0', latest: '0.2.0', updateAvailable: true, command: 'npm install -g github:o/r#v0.2.0' });
+  assert.deepEqual(await checkCli({ current: '0.2.0', slug: 'o/r', fetchLatest: fetchOk('v0.2.0') }),
+    { current: '0.2.0', latest: '0.2.0', updateAvailable: false });
+  assert.deepEqual(await checkCli({ current: '0.1.0', slug: 'o/r', fetchLatest: async () => { throw new Error('offline'); } }),
+    { current: '0.1.0', error: 'offline' });
+  const run = () => 'unison version 2.54.0\n';
+  assert.deepEqual(checkUnison({ run, unisonRemote: '/opt/unison-2.54.0/unison' }), { found: true, local: '2.54.0', expected: '2.54.0' });
+  assert.deepEqual(checkUnison({ run, unisonRemote: '/opt/unison' }), { found: true, local: '2.54.0', expected: undefined });
+  assert.deepEqual(checkUnison({ run: () => { throw new Error('ENOENT'); }, unisonRemote: '' }), { found: false });
 });

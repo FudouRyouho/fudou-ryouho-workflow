@@ -28,34 +28,41 @@ export const defaultFetchLatest = (slug) => async () => {
   return (await res.json()).tag_name;
 };
 
-export async function checkCli({ current, slug, fetchLatest, log }) {
+// Both checks return data and print nothing; printCli and printUnison show them.
+export async function checkCli({ current, slug, fetchLatest }) {
   let latest;
   try {
     latest = String(await fetchLatest()).replace(/^v/, '');
   } catch (err) {
-    log(`cli: could not check the latest release (${err.message})`);
-    return;
+    return { current, error: err.message };
   }
-  if (compareVersions(latest, current) > 0) {
-    log(`cli: ${current} (latest ${latest})`);
-    log(`update available: ${latest}`);
-    log(`Run: npm install -g github:${slug}#v${latest}`);
-  } else {
-    log(`cli: ${current} (latest ${latest}): up to date`);
-  }
+  if (compareVersions(latest, current) <= 0) return { current, latest, updateAvailable: false };
+  return { current, latest, updateAvailable: true, command: `npm install -g github:${slug}#v${latest}` };
 }
 
-export function checkUnison({ run, unisonRemote, log }) {
+export function printCli(result, log) {
+  if (result.error) log(`cli: could not check the latest release (${result.error})`);
+  else if (result.updateAvailable) {
+    log(`cli: ${result.current} (latest ${result.latest})`);
+    log(`update available: ${result.latest}`);
+    log(`Run: ${result.command}`);
+  } else log(`cli: ${result.current} (latest ${result.latest}): up to date`);
+}
+
+export function checkUnison({ run, unisonRemote }) {
   let local;
   try {
     local = /(\d+\.\d+\.\d+)/.exec(run('unison', ['-version']))?.[1];
     if (!local) throw new Error('no version in output');
   } catch {
-    log('unison: not found on PATH');
-    return;
+    return { found: false };
   }
-  const expected = /unison-(\d+\.\d+\.\d+)/.exec(unisonRemote ?? '')?.[1];
-  if (!expected) log(`unison: ${local} (no version in the configured remote path to compare)`);
+  return { found: true, local, expected: /unison-(\d+\.\d+\.\d+)/.exec(unisonRemote ?? '')?.[1] };
+}
+
+export function printUnison({ found, local, expected }, log) {
+  if (!found) log('unison: not found on PATH');
+  else if (!expected) log(`unison: ${local} (no version in the configured remote path to compare)`);
   else if (expected === local) log(`unison: ${local} (matches the configured remote path)`);
   else log(`unison: ${local} (expected ${expected} from the configured remote path)`);
 }
