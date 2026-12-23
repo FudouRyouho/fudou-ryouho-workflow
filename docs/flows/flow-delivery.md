@@ -30,7 +30,8 @@ flowchart TD
 - `merge` refuses a closed, draft or unmergeable pull request, another head,
   and failing or pending checks. A pull request with no checks needs
   `--no-checks`. It does not audit, pull or retarget stacked pull requests: it
-  names them. It is not in the project menu.
+  names them. It is not in the project menu. If `gh` accepts the merge but it
+  cannot be confirmed, `merged` is `null` and the exit code is 2.
 - `pull` refuses uncommitted tracked changes. A hub that is only ahead of GitHub
   keeps its commits; a divergence on the hub or the PC stops it, and the
   checkout stays on its branch. A tag moved on GitHub also stops the hub step:

@@ -416,3 +416,29 @@ test('merge dry-run runs nothing, and project flow merge selects a checkout', as
   assert.equal(result.code, 0, result.output);
   assert.equal(f.merges().length, 1);
 });
+
+test('a merge that cannot be confirmed is not reported as failed, and only a github.com remote is used', async t => {
+  let f = merging(t);
+  const answer = f.io.flowGh;
+  let views = 0;
+  f.io.flowGh = args => {
+    if (args[1] === 'view' && ++views > 1) throw new Error('timeout talking to api');
+    return answer(args);
+  };
+  let result = await f.run('merge', '7', '--head', head, '--json');
+  assert.equal(result.code, 2, result.output);
+  assert.equal(JSON.parse(result.output).data.merged, null);
+  assert.match(result.output, /gh accepted the merge, but it could not be confirmed/);
+  assert.doesNotMatch(result.output, /Merge failed/);
+
+  f = merging(t, {}, { url: 'https://example.com/github.com/evil/study' });
+  result = await f.run('merge', '7', '--head', head);
+  assert.equal(result.code, 1, result.output);
+  assert.deepEqual(f.gh, []);
+
+  for (const url of ['git@github.com:owner/study.git', 'ssh://git@github.com/owner/study']) {
+    f = merging(t, {}, { url });
+    assert.equal((await f.run('merge', '7', '--head', head)).code, 0);
+    assert.equal(f.merges()[0][4], 'owner/study');
+  }
+});

@@ -99,7 +99,7 @@ function runMerge(options, io) {
     ];
   } else {
     const url = flowSSH(config.host, githubScript(repo)).trim();
-    const repository = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1];
+    const repository = /^(?:https:\/\/(?:[^/@]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1];
     if (!repository) throw new Error('The github remote on the hub is not a GitHub repository.');
     const view = () => JSON.parse(flowGh(['pr', 'view', pr, '--repo', repository, '--json',
       'state,isDraft,mergeable,headRefOid,headRefName,baseRefName,statusCheckRollup']));
@@ -107,19 +107,24 @@ function runMerge(options, io) {
     const refused = refusal(found, options);
     if (refused) throw new Error(refused + ' Nothing was merged.');
     Object.assign(result, { repository, branch: found.headRefName, base: found.baseRefName, merged: false, stacked: [] });
+    let accepted = false;
     try {
       flowGh(mergeArgs(repository));
+      accepted = true;
       result.merged = view().state === 'MERGED';
-      if (!result.merged) throw new Error('GitHub does not show it as merged.');
+      if (!result.merged) throw new Error('GitHub does not show it as merged yet.');
     } catch (error) {
-      Object.assign(result, { error: 'Merge failed: ' + reason(error) });
+      // Once gh accepted, calling it a failure could hide a merge that happened.
+      if (accepted) result.merged = null;
+      result.error = (accepted ? 'gh accepted the merge, but it could not be confirmed; check the pull request: '
+        : 'Merge failed: ') + reason(error);
       code = 2;
     }
     if (result.merged) {
       // Reported only: retargeting and deleting branches stay with the owner.
       try {
         result.stacked = JSON.parse(flowGh(['pr', 'list', '--repo', repository, '--base', found.headRefName,
-          '--json', 'number'])).map(other => other.number);
+          '--limit', '100', '--json', 'number'])).map(other => other.number);
       } catch (error) {
         result.warning = 'Could not list pull requests stacked on it: ' + reason(error);
       }
