@@ -17,13 +17,13 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
     MODULE_IDS.map((id) => [id, renderModule(path.join(MODULES_DIR, id), config.values, platform)]),
   );
   // Where the skill is installed, the Claude rules only have to propose it.
-  const skill = skillPlan({ targets: config.targets, values: config.values, home, platform });
+  const skill = skillPlan({ targets: config.targets, values: config.values, home, env, platform });
   const claude = skill.length && skill.every((p) => p.status !== 'skipped')
-    ? resolveTarget({ name: 'claude' }, { home }) : null;
+    ? resolveTarget({ name: 'claude' }, { home, env }) : null;
   const short = claude && renderFile(path.join(MODULES_DIR, 'sync-bare', 'rules-claude.md'),
     path.join(MODULES_DIR, 'sync-bare', 'os'), config.values, platform);
   const plan = config.targets.map((target) => {
-    const file = resolveTarget(target, { home });
+    const file = resolveTarget(target, { home, env });
     const exists = fs.existsSync(file);
     const before = exists ? fs.readFileSync(file, 'utf8') : '';
     let after = before;

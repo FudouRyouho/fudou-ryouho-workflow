@@ -79,7 +79,7 @@ fudou-ryouho-workflow upgrade
 
 In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1` or let `install` ask for the values; `install` refuses non-POSIX hub paths.
 
-Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
+Targets: `claude` is `~/.claude/CLAUDE.md`, or `CLAUDE.md` in the folder of `CLAUDE_CONFIG_DIR` when that variable is set, as in Claude Code. Each folder is separate: run the commands with the same value the sessions use. `--file` takes any Markdown path.
 
 Tests: `npm test` (Node 22+). They create many small git repositories in the temporary folder, so they are much slower when it is on a mechanical disk: point `TEMP` and `TMP` (`TMPDIR` on Linux) to a folder on an SSD for that run. Heavy dependencies are loaded only where they are used: [`@clack/prompts`](https://github.com/bombshell-dev/clack) by the menu, and the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) with `zod` by `design mcp`.
 
@@ -204,7 +204,7 @@ usage, configuration or repository context. Diagnostics go to stdout.
 - [docs/architecture.md](docs/architecture.md): maintainer map of commands, layers, state and menus, with a flow per responsibility.
 - `modules/sync-bare/rules.md`: the rules template, the source of truth for commands.
 - `modules/skill-workflow/`: the `/skill-workflow` skill. `install` and `sync` write it to
-  `~/.claude/skills/skill-workflow/` when the Claude target is configured; only you can invoke it.
+  `~/.claude/skills/skill-workflow/` (or under `CLAUDE_CONFIG_DIR`) when the Claude target is configured; only you can invoke it.
   `uninstall` removes its files, and a skill of that name that the CLI did not write is left alone.
   Where it is installed, the Claude `CLAUDE.md` gets the short block of
   `modules/sync-bare/rules-claude.md`, which only proposes the skill; other targets keep the

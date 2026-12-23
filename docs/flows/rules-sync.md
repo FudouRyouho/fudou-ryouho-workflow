@@ -89,7 +89,8 @@ flowchart TD
 
 ## The skill
 
-`sync` also writes `modules/skill-workflow/` to `~/.claude/skills/skill-workflow/`
+`sync` also writes `modules/skill-workflow/` to `~/.claude/skills/skill-workflow/`,
+or to the same path under `CLAUDE_CONFIG_DIR` when that variable is set,
 when a configured target is the Claude `CLAUDE.md` (`skill.js`). It renders the
 same placeholders and snapshots the files it replaces. `uninstall` removes only
 the skill files and keeps anything else in that directory. A `skill-workflow`
