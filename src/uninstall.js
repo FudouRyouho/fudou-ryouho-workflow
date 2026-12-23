@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { injectSection } from './markers.js';
 import { resolveTarget } from './targets.js';
-import { writeFileAtomic } from './atomic-write.js';
+import { readUtf8, writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { MODULE_IDS } from './sync.js';
 import { pruneSkillDirectory, skillRemovalPlan, wantsSkill } from './skill.js';
@@ -19,7 +19,7 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
   const plan = targets.map((target) => {
     const file = resolveTarget(target, { home, env });
     if (!fs.existsSync(file)) return { file, status: 'absent' };
-    const before = fs.readFileSync(file, 'utf8');
+    const before = readUtf8(file);
     let after = before;
     for (const id of MODULE_IDS) after = injectSection(after, id, '');
     return { file, after, status: after === before ? 'unchanged' : 'removed' };

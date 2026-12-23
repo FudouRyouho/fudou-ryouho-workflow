@@ -5,7 +5,7 @@ import { renderFile, renderModule } from './render.js';
 import { resolveTarget } from './targets.js';
 import { MODULES_DIR } from './paths.js';
 import { cliVersion as readCliVersion } from './version.js';
-import { writeFileAtomic } from './atomic-write.js';
+import { readUtf8, writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { skillPlan } from './skill.js';
 
@@ -25,7 +25,7 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
   const plan = config.targets.map((target) => {
     const file = resolveTarget(target, { home, env });
     const exists = fs.existsSync(file);
-    const before = exists ? fs.readFileSync(file, 'utf8') : '';
+    const before = exists ? readUtf8(file) : '';
     let after = before;
     for (const id of MODULE_IDS) after = injectSection(after, id, file === claude ? short : rendered[id]);
     return { file, exists, after, status: after === before ? 'unchanged' : exists ? 'updated' : 'created' };

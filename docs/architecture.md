@@ -185,7 +185,7 @@ flowchart TB
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config`, `ssh-options` |
 | `config.js` | Foundation | Data directory, settings validation, load and save. | `atomic-write`, `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
-| `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. | none |
+| `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. Reads the files to rewrite, refusing anything that is not UTF-8. | none |
 | `json-output.js` | Foundation | The one JSON envelope every `--json` command answers with (see `docs/json.md`). | none |
 | `ssh-options.js` | Foundation | The ssh options every call shares, plus the isolated set used by status probes. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |
