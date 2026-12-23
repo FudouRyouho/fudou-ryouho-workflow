@@ -1,6 +1,6 @@
 # Flow: delivery
 
-Commands: `flow` (push, publish, pull) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
+Commands: `flow` (push, publish, pull, merge) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
 Back to the [architecture map](../architecture.md).
 
 The responsibility: run the deterministic git and ssh steps that move a branch,
@@ -11,6 +11,7 @@ so that nobody composes those lines by hand.
 | `flow push` | Pushes the current branch to the hub. |
 | `flow publish` | `flow push`, then from the hub to GitHub. |
 | `flow pull` | On the hub, default branch and tags from GitHub; then the PC fast-forwards and switches to it. |
+| `flow merge <pr> --head <commit>` | `gh pr merge` from the PC, only for the audited commit. The repository is read from the hub's `github` remote. |
 | `project flow push\|publish\|pull [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
 
 ```mermaid
@@ -26,6 +27,10 @@ flowchart TD
 ```
 
 - Never forces and never deletes a branch.
+- `merge` refuses a closed, draft or unmergeable pull request, another head,
+  and failing or pending checks. A pull request with no checks needs
+  `--no-checks`. It does not audit, pull or retarget stacked pull requests: it
+  names them. It is not in the project menu.
 - `pull` refuses uncommitted tracked changes. A hub that is only ahead of GitHub
   keeps its commits; a divergence on the hub or the PC stops it, and the
   checkout stays on its branch. A tag moved on GitHub also stops the hub step:
