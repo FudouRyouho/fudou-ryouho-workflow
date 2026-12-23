@@ -1,6 +1,6 @@
 # Flow: delivery
 
-Commands: `flow` (push, publish) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
+Commands: `flow` (push, publish, pull) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
 Back to the [architecture map](../architecture.md).
 
 The responsibility: run the deterministic git and ssh steps that move a branch,
@@ -10,7 +10,8 @@ so that nobody composes those lines by hand.
 |---|---|
 | `flow push` | Pushes the current branch to the hub. |
 | `flow publish` | `flow push`, then from the hub to GitHub. |
-| `project flow push\|publish [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
+| `flow pull` | On the hub, default branch and tags from GitHub; then the PC fast-forwards and switches to it. |
+| `project flow push\|publish\|pull [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
 
 ```mermaid
 flowchart TD
@@ -25,6 +26,11 @@ flowchart TD
 ```
 
 - Never forces and never deletes a branch.
+- `pull` refuses uncommitted tracked changes. A hub that is only ahead of GitHub
+  keeps its commits; a divergence on the hub or the PC stops it, and the
+  checkout stays on its branch. A tag moved on GitHub also stops the hub step:
+  tags are never overwritten. Exit 1: PC not touched. Exit 2: hub updated,
+  PC not.
 - The commit found by the preflight is what is sent, on both hops.
 - `--expect "<destination> <branch> <commit>"` refuses when any of them differs
   from a previous `--dry-run`; the menu uses it after its confirmation.
@@ -34,3 +40,8 @@ flowchart TD
 - `--json` uses the [envelope](../json.md).
 - Both transports use the isolated ssh options: no agent, no shared connection.
 - The command does not decide whether publishing is authorized.
+
+## `pull` results
+
+`hub`: `synced` (it holds GitHub's default branch and tags) or `failed`.
+`pc`: `updated`, `already up to date`, `ahead of the hub`, `not touched` or `failed`.

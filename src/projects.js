@@ -74,8 +74,8 @@ function projectFlow(args, io) {
   const expect = at < 0 ? [] : rest.splice(at, 2);
   const flags = rest.filter(a => a.startsWith('--'));
   const [step, selector, ...extra] = rest.filter(a => !a.startsWith('--'));
-  if (!['push', 'publish'].includes(step) || extra.length || flags.some(f => f !== '--dry-run')) {
-    throw new Error('Usage: project flow push|publish [name|path] [--dry-run] [--json]');
+  if (!['push', 'publish', 'pull'].includes(step) || extra.length || flags.some(f => f !== '--dry-run')) {
+    throw new Error('Usage: project flow push|publish|pull [name|path] [--dry-run] [--json]');
   }
   const cwd = selector ? resolveProject(io.dir, selector, 'publishing') : process.cwd();
   const config = loadConfig(io.dir);
@@ -89,7 +89,7 @@ export function projectCommand(args, io) {
   if (action === 'status') return projectStatus(rest, { ...io, json });
   if (action === 'flow') return projectFlow(rest, { ...io, json });
   const registry = load(dir);
-  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish [name|path]'); };
+  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish|pull [name|path]'); };
   if (action === 'list' && !rest.length) {
     return report({ roots: registry.roots, projects: describe(registry.projects) }, json, log);
   }
