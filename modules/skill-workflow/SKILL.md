@@ -16,6 +16,8 @@ scope, ask for it and stop. The invocation authorizes the steps it names and not
 - The user owns the criteria and every final decision. You program and plan.
 - Git delivery goes through `fudou-ryouho-workflow flow`. Never compose a push, publish, pull or
   merge command yourself. If the CLI refuses, report its message and stop; do not work around it.
+  The only exceptions are the steps of a [setup.md](setup.md) plan the user approved.
+- Retargeting a stacked pull request needs the user's yes ([stacked.md](stacked.md)).
 - Never publish to GitHub unless the invocation or a later message orders it.
 - Never merge unless ordered, and only the commit you audited.
 - Never delete a branch, force a push or rewrite published history.

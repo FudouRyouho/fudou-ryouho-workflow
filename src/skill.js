@@ -18,10 +18,11 @@ export function wantsSkill(targets, home) {
   return targets.some(target => resolveTarget(target, { home }) === claude);
 }
 
-// A skill of that name that this CLI did not write belongs to someone else.
+const installed = home => read(path.join(destination(home), 'SKILL.md'))?.includes(MARKER) === true;
+
+// Without our SKILL.md, any file with one of our names belongs to someone else.
 function foreign(home) {
-  const found = read(path.join(destination(home), 'SKILL.md'));
-  return found !== null && !found.includes(MARKER);
+  return !installed(home) && files().some(name => fs.existsSync(path.join(destination(home), name)));
 }
 
 export function skillPlan({ targets, values, home, platform }) {
@@ -37,7 +38,8 @@ export function skillPlan({ targets, values, home, platform }) {
 }
 
 export function skillRemovalPlan({ home }) {
-  if (foreign(home) || read(path.join(destination(home), 'SKILL.md')) === null) return [];
+  if (foreign(home)) return [{ file: destination(home), status: 'skipped' }];
+  if (!installed(home)) return [];
   return files().map(name => path.join(destination(home), name))
     .filter(file => fs.existsSync(file))
     .map(file => ({ file, status: 'removed', remove: true }));
@@ -45,5 +47,9 @@ export function skillRemovalPlan({ home }) {
 
 // Only an empty directory goes: whatever else the user put there stays.
 export function pruneSkillDirectory(home) {
-  try { fs.rmdirSync(destination(home)); } catch { /* not empty or already gone */ }
+  const dir = destination(home);
+  try {
+    // A link is the user's own arrangement.
+    if (!fs.lstatSync(dir).isSymbolicLink()) fs.rmdirSync(dir);
+  } catch { /* not empty or already gone */ }
 }

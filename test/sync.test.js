@@ -146,3 +146,32 @@ test('a skill-workflow the CLI did not write is left alone', async () => {
     assert.ok(s.out.some(line => /^skipped: .*skill-workflow/.test(line)), s.out.join('\n'));
   } finally { s.rm(); }
 });
+
+test('files of the same name without our SKILL.md are left alone, and uninstall says so', async () => {
+  const s = sandbox();
+  try {
+    const file = path.join(s.root, '.claude', 'skills', 'skill-workflow', 'audit.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'my checklist');
+    assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0);
+    const before = s.out.length;
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'my checklist');
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['audit.md']);
+    assert.ok(s.out.slice(before).some(line => /^skipped: .*skill-workflow/.test(line)), s.out.join('\n'));
+  } finally { s.rm(); }
+});
+
+test('uninstall keeps a linked skill directory the user made', async () => {
+  const s = sandbox();
+  try {
+    const dir = path.join(s.root, '.claude', 'skills', 'skill-workflow');
+    const elsewhere = path.join(s.root, 'elsewhere');
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    fs.mkdirSync(elsewhere);
+    fs.symlinkSync(elsewhere, dir, 'junction');
+    assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0);
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.ok(fs.lstatSync(dir).isSymbolicLink());
+  } finally { s.rm(); }
+});
