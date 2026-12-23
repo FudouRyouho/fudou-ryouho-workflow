@@ -2,7 +2,7 @@
 
 Commands: `doctor [engram [--remote|--fix|--projects|--project <name|path>]]`, and the launcher that agents run.
 Modules: `doctor.js`, `engram-agents.js`, `engram-launcher.js`, `engram-projects.js`,
-`config.js`, `backup.js`. User guide: [engram.md](../engram.md). Back to the
+`engram-guard.js`, `engram-save.js`, `config.js`, `backup.js`. User guide: [engram.md](../engram.md). Back to the
 [architecture map](../architecture.md).
 
 FRW manages the desired transport settings, not the Engram database, runtime or
@@ -50,6 +50,13 @@ Agent rows (`engram-agents.js`):
 | unknown | A custom command, an unsupported layout or a file that cannot be read safely. Preserved. |
 
 Pi is checked only through `ENGRAM_URL`; FRW never installs a second Pi MCP.
+
+Local store rows (`engram-guard.js`), read without opening any database:
+
+| Row | `ok` when | `--fix` |
+|---|---|---|
+| `local-store` | `ENGRAM_DATA_DIR` points at a file and `~/.engram` was not written after it. | Nothing to repair by itself. |
+| `guard` | The block, the Claude deny rules and the rules section for Claude and Codex are present. | Installs what is missing, after a preview; `uninstall` removes it. |
 
 ### doctor --remote
 

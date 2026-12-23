@@ -26,11 +26,11 @@
 | `flow merge` | `{ name, pr, head, repository, branch, base, merged, stacked, warning?, error? }`; with `--dry-run`, `{ name, pr, head, commands }` |
 | `config show` | the stored config: `{ values, targets, version, ... }` |
 | `doctor` | `{ configured: false, mode, setup }` when Engram is off or unset |
-| `doctor engram` | `{ configured: true, tools, agents, projects, remote }` |
+| `doctor engram` | `{ configured: true, tools, agents, guard, projects, remote }` |
 | `upgrade` | `{ cli, unison }` |
 | `design check` | `{ pin, latest, newer }`; when `newer` is true, also `{ commit, patches, changes, problems, broken? }` |
 
-In `doctor engram`, `projects` is `null` unless `--projects` or `--project` is given, and `remote` is `null` unless `--remote` is given. `agents` and `projects` rows carry only `name`, `status` and `detail`; the files behind them are never included.
+In `doctor engram`, `projects` is `null` unless `--projects` or `--project` is given, and `remote` is `null` unless `--remote` is given. `agents`, `guard` and `projects` rows carry only `name`, `status` and `detail`; the files behind them are never included.
 
 In `design check`, `changes` rows are `{ file, change }` with `added`, `removed` or `changed`; `problems` rows are `{ id, file, problem }`, one per patch that no longer matches out of `patches`; `broken` says why the release would not build.
 
