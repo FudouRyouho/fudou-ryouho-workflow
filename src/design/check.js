@@ -38,7 +38,6 @@ export async function checkDesign({ dir, log, fetchLatest, pin = PIN, patches = 
   if (compareVersions(latest, pin.tag) <= 0) return { latest, newer: false };
   const strip = requireStripTypes(stripTypes);
   const root = path.join(dir, 'design');
-  fs.mkdirSync(root, { recursive: true });
   const before = fetchSource({ root, pin, log });
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-design-check-'));
   try {

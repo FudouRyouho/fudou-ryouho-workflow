@@ -47,7 +47,8 @@ test('design check names every kind of design change, and leaves the build alone
   assert.doesNotMatch(text, /safe to try|unrelated/);
   assert.match(text, /patches still match/);
   assert.equal(fs.existsSync(s.built()), false);
-  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), ['source.git']);
+  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), ['source.git', 'work']);
+  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design', 'work')), []);
 });
 
 test('design check names each patch that no longer matches', async () => {

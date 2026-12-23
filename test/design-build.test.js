@@ -12,7 +12,7 @@ const check = (name, changes, body) => test(name, async () => {
   const s = sandbox(changes);
   try { await body(s); } finally { s.rm(); }
 });
-const leftovers = (s) => fs.readdirSync(path.join(s.data, 'design')).filter((name) => !['source.git', 'current'].includes(name));
+const leftovers = (s) => fs.readdirSync(path.join(s.data, 'design'), { recursive: true }).filter((name) => !/^(source\.git|current|work$)/.test(name) || /^current\.previous/.test(name));
 
 check('design build makes a runnable copy of the pinned engine', {}, async (s) => {
   assert.equal(await s.run(['design', 'build']), 0, s.text());
@@ -58,7 +58,8 @@ check('design build refuses a tag that does not resolve to the pinned commit', {
   assert.equal(await s.run(['design', 'build'], { designPin: moved }), 1);
   assert.match(s.text(), /v1\.0\.0 .*points to .*, not to the pinned 0{40}/);
   assert.ok(!fs.existsSync(s.built()));
-  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), []);
+  assert.deepEqual(leftovers(s), []);
+  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), ['work']);
 });
 
 for (const [name, line, specifier] of [
@@ -147,22 +148,44 @@ check('uninstall --purge keeps files it does not know next to the design engine'
   assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), ['mine.html']);
 });
 
-check('uninstall --purge deletes what an interrupted build left, and only that', {}, async (s) => {
+check('uninstall --purge deletes the work folder of an interrupted build, and nothing by its looks', {}, async (s) => {
   assert.equal(await s.run(['design', 'build']), 0, s.text());
+  const design = path.join(s.data, 'design');
   const make = (name) => {
-    const dir = path.join(s.data, 'design', name);
-    fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'file'), 'x');
-    return dir;
+    fs.mkdirSync(path.join(design, name), { recursive: true });
+    fs.writeFileSync(path.join(design, name, 'file'), 'x');
   };
-  const ours = [make('build-aB3xYz'), make('fetch-Qw9rTy')];
-  const theirs = ['build-notes', 'my-build-aB3xYz'];
+  make('work/build-aB3xYz');
+  const theirs = ['build-assets', 'fetch-aB3xYz', 'workshop'];
   theirs.forEach(make);
   const purge = ['uninstall', '--file', path.join(s.root, 'rules.md'), '--purge'];
   assert.equal(await s.run([...purge, '--dry-run']), 0, s.text());
-  for (const dir of ours) assert.ok(s.text().includes('would delete: ' + dir) && fs.existsSync(dir), dir);
+  assert.ok(s.text().includes('would delete: ' + path.join(design, 'work')), s.text());
+  assert.ok(fs.existsSync(path.join(design, 'work', 'build-aB3xYz')));
   assert.equal(await s.run(purge), 0, s.text());
-  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')).sort(), theirs);
+  assert.deepEqual(fs.readdirSync(design).sort(), theirs);
+});
+
+check('uninstall --purge leaves a file named design alone', {}, async (s) => {
+  fs.mkdirSync(s.data);
+  fs.writeFileSync(path.join(s.data, 'design'), 'mine');
+  assert.equal(await s.run(['uninstall', '--file', path.join(s.root, 'rules.md'), '--purge']), 0, s.text());
+  assert.equal(fs.readFileSync(path.join(s.data, 'design'), 'utf8'), 'mine');
+});
+
+check('design build works only inside its work folder, also twice at once', {}, async (s) => {
+  const made = [];
+  const real = fs.mkdtempSync;
+  fs.mkdtempSync = (prefix, ...rest) => { made.push(path.dirname(prefix)); return real(prefix, ...rest); };
+  try {
+    assert.deepEqual(await Promise.all([s.run(['design', 'build']), s.run(['design', 'build'])]), [0, 0], s.text());
+  } finally { fs.mkdtempSync = real; }
+  const design = path.join(s.data, 'design');
+  const inside = made.filter((dir) => dir.startsWith(s.data));
+  assert.equal(inside.length, 3, 'one download and two builds');
+  assert.ok(inside.every((dir) => dir === path.join(design, 'work')), inside.join());
+  assert.ok(fs.existsSync(s.built('lib', 'gentle-design.js')));
+  assert.deepEqual(leftovers(s), []);
 });
 
 test('the pin names a tag and a full commit', () => {

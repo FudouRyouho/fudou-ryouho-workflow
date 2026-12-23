@@ -3,7 +3,7 @@ import nodeModule from 'node:module';
 import path from 'node:path';
 import { PATCHES } from './patches.js';
 import { renameFolder } from './rename.js';
-import { fetchSource, PIN } from './upstream.js';
+import { fetchSource, PIN, workFolder } from './upstream.js';
 import { smokeTest } from './smoke.js';
 
 export const ENTRY = 'lib/gentle-design.ts';
@@ -126,9 +126,8 @@ function replaceBuild(stage, current) {
 export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes }) {
   const strip = requireStripTypes(stripTypes);
   const root = path.join(dir, 'design');
-  fs.mkdirSync(root, { recursive: true });
   const source = fetchSource({ root, pin, log });
-  const stage = fs.mkdtempSync(path.join(root, 'build-'));
+  const stage = workFolder(root);
   try {
     writeBuild({ stage, source, pin, patches, stripTypes: strip });
     await smokeTest(stage);
