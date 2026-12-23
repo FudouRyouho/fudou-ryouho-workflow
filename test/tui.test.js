@@ -422,10 +422,16 @@ test('the project menu previews push and publish, runs them only when confirmed 
   git('remote', 'set-url', 'origin', 'u@h:projects/study/study.git');
 
   calls.length = 0;
+  ({ ui } = await s.menu(['projects', 'path', folder, 'pull', false, ...leave], io));
+  assert.deepEqual(calls, []);
+  assert.match(ui.seen.find(p => p.kind === 'confirm').message, /^Pull the default branch/);
+  assert.doesNotMatch(ui.shown.at(-1).text, /Not committed/);
+
+  calls.length = 0;
   ({ ui } = await s.menu(['projects', 'path', folder, 'add', 'disable', ...leave], io));
   const screens = ui.seen.filter(p => p.options?.includes('status') && p.options.includes('engram'));
-  assert.deepEqual(screens.map(p => [p.options.includes('push'), p.options.includes('publish')]),
-    [[true, true], [true, true], [false, false]]);
+  assert.deepEqual(screens.map(p => ['push', 'publish', 'pull'].every(o => p.options.includes(o))),
+    [true, true, false]);
 
   // A refusal is shown as a message, not as JSON, and asks for no confirmation.
   git('remote', 'set-url', 'origin', 'other@host:x.git');

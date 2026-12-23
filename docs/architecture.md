@@ -234,7 +234,7 @@ flowchart LR
   p3 --> pm
   pm{{"Project menu"}}
   pm --> w["Workflow status<br/>status git, unison"]
-  pm --> f["Push to hub, Publish to GitHub<br/>project flow push, publish<br/>preview, then confirm"]
+  pm --> f["Push, Publish, Pull<br/>project flow push, publish, pull<br/>preview, then confirm"]
   pm --> d["Diagnose Engram<br/>doctor engram --project"]
   pm --> r["Register project<br/>project add"]
   pm --> s["Inspect registration<br/>project show"]

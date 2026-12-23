@@ -159,12 +159,13 @@ export async function runMenu({ ui, run, dir, home }) {
     const answer = JSON.parse(preview.text);
     if (preview.code !== 0) return ui.show(title, answer.error, true);
     const { branch, commit, destination, uncommitted } = answer.data;
+    const pull = step === 'pull';
     const lines = ['Branch: ' + branch + ' @ ' + commit.slice(0, 7)];
-    if (uncommitted.length) lines.push('Not committed (will not be sent): ' + uncommitted.join(', '));
-    lines.push('Sends to: ' + (step === 'publish' ? 'hub → GitHub' : 'hub'));
+    if (!pull && uncommitted.length) lines.push('Not committed (will not be sent): ' + uncommitted.join(', '));
+    lines.push(pull ? 'Brings: GitHub → hub → this checkout' : 'Sends to: ' + (step === 'publish' ? 'hub → GitHub' : 'hub'));
     lines.push('Hub: ' + destination);
     ui.show(title, lines.join('\n'), false);
-    if (!(await ui.confirm({ message: (step === 'publish' ? 'Publish ' + branch + ' to GitHub?' : 'Push ' + branch + ' to the hub?'), initialValue: false }))) return undefined;
+    if (!(await ui.confirm({ message: pull ? 'Pull the default branch and switch to it?' : step === 'publish' ? 'Publish ' + branch + ' to GitHub?' : 'Push ' + branch + ' to the hub?', initialValue: false }))) return undefined;
     return exec(title, [...argv, '--expect', [destination, branch, commit].join(' ')]);
   };
 
@@ -172,7 +173,8 @@ export async function runMenu({ ui, run, dir, home }) {
     for (;;) {
       const options = [{ value: 'status', label: 'Workflow status', hint: 'queries the configured hub over SSH' }];
       if (project.enabled !== false && !project.unavailable) {
-        options.push({ value: 'push', label: 'Push to hub' }, { value: 'publish', label: 'Publish to GitHub' });
+        options.push({ value: 'push', label: 'Push to hub' }, { value: 'publish', label: 'Publish to GitHub' },
+          { value: 'pull', label: 'Pull default branch' });
       }
       if (project.canRegister) options.push({ value: 'add', label: 'Register project' });
       if (project.enabled !== undefined) {
@@ -192,8 +194,9 @@ export async function runMenu({ ui, run, dir, home }) {
         await statusMenu(project);
         continue;
       }
-      if (action === 'push' || action === 'publish') {
-        await flow(project, action, (action === 'push' ? 'Push to hub — ' : 'Publish to GitHub — ') + project.name);
+      if (['push', 'publish', 'pull'].includes(action)) {
+        const titles = { push: 'Push to hub', publish: 'Publish to GitHub', pull: 'Pull default branch' };
+        await flow(project, action, titles[action] + ' — ' + project.name);
         continue;
       }
       if (action === 'engram') {

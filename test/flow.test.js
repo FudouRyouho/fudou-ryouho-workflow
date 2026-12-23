@@ -57,7 +57,16 @@ function fixture(t) {
   const tip = (repo, ref = 'refs/heads/feat/x') => {
     try { return git(repo, 'rev-parse', '--verify', '--quiet', ref); } catch { return null; }
   };
-  return { root, pc, hub, github, local, commit, calls, io, run, tip };
+  // A commit made on one side only, as a merged pull request leaves it on GitHub.
+  // The label keeps two one-sided commits from getting the same hash.
+  const advance = (repo, branch = 'master') => {
+    const next = git(repo, '-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid',
+      'commit-tree', '-p', branch, '-m', 'ahead in ' + path.basename(repo), branch + '^{tree}');
+    git(repo, 'update-ref', 'refs/heads/' + branch, next);
+    return next;
+  };
+  const current = () => local('symbolic-ref', '--short', 'HEAD');
+  return { root, pc, hub, github, local, commit, calls, io, run, tip, advance, current, git };
 }
 
 test('push sends the current branch to the hub only', async t => {
@@ -235,4 +244,71 @@ test('project flow selects a registered checkout or a path from any directory', 
     assert.match(result.output, message);
   }
   assert.deepEqual(calls, []);
+});
+
+test('pull brings the default branch and tags from GitHub and switches to it', async t => {
+  const f = fixture(t);
+  const next = f.advance(f.github);
+  f.git(f.github, 'tag', 'v1', next);
+  fs.writeFileSync(path.join(f.pc, 'notes.md'), 'x');
+  const result = await f.run('pull');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(f.tip(f.hub, 'refs/heads/master'), next);
+  assert.equal(f.tip(f.hub, 'refs/tags/v1'), next);
+  assert.equal(f.tip(f.pc, 'refs/heads/master'), next);
+  assert.equal(f.current(), 'master');
+  assert.match(result.output, /Branch: master @ /);
+  assert.match(result.output, /was on feat\/x/i);
+});
+
+test('pull keeps a hub default branch that is ahead of GitHub', async t => {
+  const f = fixture(t);
+  const next = f.advance(f.hub);
+  const result = await f.run('pull');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(f.tip(f.pc, 'refs/heads/master'), next);
+  assert.notEqual(f.tip(f.github, 'refs/heads/master'), next);
+});
+
+test('pull creates the default branch when the checkout does not have it', async t => {
+  const f = fixture(t);
+  f.local('branch', '-qD', 'master');
+  const result = await f.run('pull');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(f.current(), 'master');
+});
+
+test('pull stops on a hub or PC divergence and leaves the checkout where it was', async t => {
+  const hubSide = fixture(t);
+  const hubTip = hubSide.advance(hubSide.hub);
+  hubSide.advance(hubSide.github);
+  let result = await hubSide.run('pull');
+  assert.equal(result.code, 1, result.output);
+  assert.equal(hubSide.tip(hubSide.hub, 'refs/heads/master'), hubTip);
+  assert.equal(hubSide.current(), 'feat/x');
+
+  const pcSide = fixture(t);
+  const pcTip = pcSide.advance(pcSide.pc);
+  pcSide.advance(pcSide.github);
+  result = await pcSide.run('pull');
+  assert.equal(result.code, 2, result.output);
+  assert.match(result.output, /diverged/i);
+  assert.equal(pcSide.tip(pcSide.pc, 'refs/heads/master'), pcTip);
+  assert.equal(pcSide.current(), 'feat/x');
+});
+
+test('pull refuses uncommitted tracked changes before touching the hub, and dry-run runs nothing', async t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.pc, 'tracked.txt'), 'a');
+  f.local('add', 'tracked.txt');
+  let result = await f.run('pull');
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /commit or stash.*tracked\.txt/i);
+  f.local('reset', '-q');
+  result = await f.run('pull', '--dry-run');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /git fetch github --tags/);
+  assert.match(result.output, /git merge --ff-only/);
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.current(), 'feat/x');
 });

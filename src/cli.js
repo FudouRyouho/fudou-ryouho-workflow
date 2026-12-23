@@ -23,7 +23,7 @@ Usage:
   fudou-ryouho-workflow install [--target claude]... [--file <path>]...
                                 [--host <h>] [--gh-user <u>] [--unison-remote <p>] [--hub-home <p>]
   fudou-ryouho-workflow project status [name|path] [git|unison] [--json]
-  fudou-ryouho-workflow project flow push|publish [name|path] [--dry-run] [--json]
+  fudou-ryouho-workflow project flow push|publish|pull [name|path] [--dry-run] [--json]
   fudou-ryouho-workflow project list | show <name|path> | add [path] [--name alias]
   fudou-ryouho-workflow project discover [roots...] [--apply] | enable|disable <name|path>  [--json]
   fudou-ryouho-workflow status [--path <checkout>] [--json]  Combined Git and Unison summary; no sync
@@ -31,6 +31,7 @@ Usage:
   fudou-ryouho-workflow status git [--path <checkout>]  SSH hub and last-known GitHub status; no sync
   fudou-ryouho-workflow flow push [--path <checkout>] [--dry-run] [--json]  Push the current branch to the hub
   fudou-ryouho-workflow flow publish [--path <checkout>] [--dry-run] [--json]  Push to the hub, then from the hub to GitHub
+  fudou-ryouho-workflow flow pull [--path <checkout>] [--dry-run] [--json]  Update the default branch from GitHub through the hub
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show [--json]|get <key>|set <key> <value>
   fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]] [--json]  Local checks, project identity, remote probes or confirmed repair
