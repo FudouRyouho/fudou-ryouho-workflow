@@ -56,11 +56,15 @@ Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow
 const JSON_COMMANDS = ['project', 'status', 'flow', 'doctor', 'upgrade', 'config'];
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
+const OPTIONS = ['--dry-run', '--sync', '--latest', '--purge', '--target', '--file', ...Object.keys(FLAG_TO_KEY)];
 
-function parse(args, { positional = false } = {}) {
+// `accepts` lists the options of the command: one that is ignored would do
+// something else than what was asked ("install --dry-run" used to write).
+function parse(args, command, accepts, { positional = false } = {}) {
   const opts = { targets: [], values: {}, dryRun: false, sync: false, latest: false, purge: false, ids: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
+    if (OPTIONS.includes(a) && !accepts.includes(a)) throw new Error(`"${command}" does not accept "${a}".`);
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--sync') opts.sync = true;
     else if (a === '--latest') opts.latest = true;
@@ -139,14 +143,14 @@ export async function main(argv, io = {}) {
     }
     if (cmd === 'design') return await designCommand(rest, { ...io, dir, home, env, log, report });
     if (cmd === 'sync') {
-      const { dryRun } = parse(rest);
+      const { dryRun } = parse(rest, cmd, ['--dry-run']);
       const config = loadConfig(dir);
       if (!config) { log('No config found. Run "install" first.'); return 1; }
       report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
       return 0;
     }
     if (cmd === 'uninstall') {
-      const opts = parse(rest);
+      const opts = parse(rest, cmd, ['--dry-run', '--purge', '--target', '--file']);
       const config = loadConfig(dir);
       const targets = opts.targets.length ? opts.targets : config?.targets;
       if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
@@ -164,7 +168,7 @@ export async function main(argv, io = {}) {
       if (code !== null) return code;
     }
     if (cmd === 'backup' && rest[0] === 'list') {
-      parse(rest.slice(1));
+      parse(rest.slice(1), 'backup list', []);
       const snaps = listSnapshots(dir);
       if (!snaps.length) log('No backups.');
       for (const { id, manifest } of snaps) {
@@ -174,7 +178,7 @@ export async function main(argv, io = {}) {
       return 0;
     }
     if (cmd === 'restore') {
-      const opts = parse(rest, { positional: true });
+      const opts = parse(rest, cmd, ['--dry-run', '--latest'], { positional: true });
       if (opts.latest === (opts.ids.length > 0) || opts.ids.length > 1) {
         log('Specify exactly one of: a snapshot id, or --latest. See "backup list".');
         return 1;
@@ -188,7 +192,7 @@ export async function main(argv, io = {}) {
     }
     if (cmd === 'upgrade') {
       const json = rest.includes('--json');
-      const opts = parse(rest.filter((a) => a !== '--json'));
+      const opts = parse(rest.filter((a) => a !== '--json'), cmd, ['--sync']);
       if (json && opts.sync) throw new Error('--json cannot be combined with --sync.');
       const config = loadConfig(dir);
       if (opts.sync && !config) { log('No config found. Run "install" first.'); return 1; }
@@ -203,7 +207,7 @@ export async function main(argv, io = {}) {
       return 0;
     }
     if (cmd === 'install') {
-      const opts = parse(rest);
+      const opts = parse(rest, cmd, ['--target', '--file', ...Object.keys(FLAG_TO_KEY)]);
       const previous = loadConfig(dir);
       const values = { ...previous?.values, ...opts.values };
       for (const [flag, key] of Object.entries(FLAG_TO_KEY)) {
