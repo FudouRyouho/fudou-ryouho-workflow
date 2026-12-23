@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.7.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.8.0
 ```
 
 ## Versioning
@@ -31,7 +31,7 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 ## Verified
 
-- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (v0.7.0: 55 files, 62.5 kB).
+- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (v0.8.0: 55 files, 63.6 kB).
 - Installing the packed tarball into a temporary prefix creates the `fudou-ryouho-workflow` command, and `install` works from it.
 
 - Installing from the `github:` specifier, both into a temporary prefix and globally (v0.2.0). Installing the printed command over v0.1.0 leaves v0.2.0.
@@ -42,6 +42,15 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.8.0: design in the menu
+
+- The menu has a Design entry: check, build, install and uninstall. The steps that write ask first; building the engine explains what it will do, and the others show a preview.
+- `design check --json` answers with the envelope of `docs/json.md`.
+- **Breaking, while on 0.x:** with `CLAUDE_CONFIG_DIR` set, the Claude target and the `/skill-workflow` skill are in that folder, as in Claude Code, instead of `~/.claude`. What an earlier version wrote to `~/.claude` stays there: run `uninstall` before updating to remove it, or delete it by hand.
+- On a Windows console, the menu after an Esc received no key until Enter. It answers the first key now.
+
+After updating, run `sync`.
 
 ## v0.7.0: delivery and design
 
