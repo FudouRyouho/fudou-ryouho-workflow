@@ -62,7 +62,7 @@ The project and repository are agnostic. The infrastructure (host, GitHub accoun
 | [release.md](release.md) | Channel, versioning, release process |
 | [verification-status.md](verification-status.md) | Tested, untested, follow-up |
 | [architecture.md](architecture.md) | Command, layer, state and menu maps; links to the flows |
-| [flows/](flows/rules-sync.md) | One diagram set per responsibility: rules sync, projects and status, Engram diagnosis |
+| [flows/](flows/rules-sync.md) | One diagram set per responsibility: rules sync, delivery, projects and status, Engram diagnosis |
 
 ## Doctor
 

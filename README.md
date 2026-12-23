@@ -8,7 +8,8 @@ Version 0.6.0 gives every `--json` command one envelope (see [docs/json.md](docs
 
 ## How it works
 
-The CLI injects a rules block between two markers and never touches anything outside them:
+The CLI injects a rules block between two markers and leaves the rest of the file as it was (with the
+Claude target it also installs the [`/skill-workflow` skill](#documentation) in its own directory):
 
 ```
 <!-- fudou-ryouho-workflow:sync-bare -->
@@ -56,16 +57,18 @@ fudou-ryouho-workflow upgrade
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `project status [name or path] [git or unison]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
-| `project flow push\|publish\|pull [name or path] [--dry-run] [--json]` | `flow` for a registered project or a path, from anywhere. A disabled project is refused. |
-| `flow merge <pr> --head <commit>` | Merge a pull request only if its head is the audited commit and every check is green. Never deletes a branch. |
+| `project flow push\|publish\|pull [name or path] [--dry-run] [--json]` | `flow` for a registered project or a path, from anywhere. A disabled project selected by name is refused. |
+| `project flow merge <pr> [name or path] --head <commit>` | `flow merge` for a registered project or a path. |
+| `flow merge <pr> --head <commit> [--no-checks]` | Merge a pull request only if its head is the audited commit and every check is green; `--no-checks` accepts one that has no checks. Never deletes a branch. |
+| `flow pull [--path <checkout>] [--dry-run] [--json]` | Brings the default branch from GitHub to the hub, then fast-forwards the PC and switches to it. |
 | `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
 | `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
 | `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
 | `flow push\|publish [--path <checkout>] [--dry-run] [--json]` | Sends the current branch to the hub; `publish` then sends it from the hub to GitHub. Never forces. See [delivery flow](docs/flows/flow-delivery.md). |
-| `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
-| `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
+| `sync [--dry-run]` | Re-renders the block from the saved config, updates every target and, with the Claude target, the skill files. |
+| `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep` and the `engram.*` settings. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
-| `uninstall [--dry-run] [--purge] [--target claude\|--file <path>]...` | Removes only the rules block from the targets (the configured ones, or just the ones you name; no config needed then). Everything else in the files is left as it was, and the files are never deleted. Changed files are snapshotted first, so `restore --latest` undoes it. If any target has malformed markers nothing is written. `--purge` also deletes `config.json` and `backups/` from the data directory (nothing else, and the directory only if it ends up empty); the backups are gone with it. |
+| `uninstall [--dry-run] [--purge] [--target claude\|--file <path>]...` | Removes only the rules block from the targets (the configured ones, or just the ones you name; no config needed then). Everything else in the files is left as it was, and the target files are never deleted. With the Claude target it also removes the files of the installed skill. Changed files are snapshotted first, so `restore --latest` undoes it. If any target has malformed markers nothing is written. `--purge` also deletes `config.json` and `backups/` from the data directory (nothing else, and the directory only if it ends up empty); the backups are gone with it. |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
 | `restore <id>\|--latest [--dry-run]` | Puts the files of a snapshot back at their original paths. It verifies every file against its checksum first and refuses the whole restore on any mismatch. Files that would change are snapshotted first, so a restore can be undone by restoring the "pre-restore" snapshot. Works without a config. Run `sync` afterwards if you want the current rules back. |
 | `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |

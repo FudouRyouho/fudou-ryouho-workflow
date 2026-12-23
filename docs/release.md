@@ -18,8 +18,8 @@ Semantic versioning, tags named `vX.Y.Z` (lightweight, created by GitHub when th
 
 1. Branch `release/vX.Y.Z` from `main`. Tests pass: `npm test`.
 2. `npm version <patch|minor|major> --no-git-tag-version`, then commit as `chore(release): X.Y.Z` together with the notes for this version in this file.
-3. Check the packed tarball (see Verified below), push the branch ("push local", then "push remoto") and open the pull request.
-4. After the checks pass and the owner approves, merge the pull request and pull the merge commit back to the hub and the PC ("pull remoto", then "pull local").
+3. Check the packed tarball (see Verified below), publish the branch (`flow publish`) and open the pull request.
+4. After the checks pass and the owner approves, merge the pull request (`flow merge <pr> --head <commit>`) and bring the merge commit back to the hub and the PC (`flow pull`).
 5. `gh release create vX.Y.Z --target <merge commit> --generate-notes`. GitHub creates the tag on that commit, so no tag is pushed through the hub.
 6. Delete the release branch locally, on the hub and on GitHub.
 

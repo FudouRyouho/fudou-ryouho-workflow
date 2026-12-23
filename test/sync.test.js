@@ -101,7 +101,7 @@ test('install rejects hub paths that are not POSIX-absolute (Git Bash path mangl
   } finally { s.rm(); }
 });
 
-const skillFiles = ['SKILL.md', 'audit.md', 'setup.md', 'stacked.md', 'unison.md'];
+const skillFiles = ['SKILL.md', 'audit.md', 'cleanup.md', 'setup.md', 'stacked.md', 'unison.md'];
 
 test('sync installs the skill for the claude target only, and uninstall removes it', async () => {
   const s = sandbox();

@@ -42,7 +42,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js` | Registry, `project status` and `project flow`. |
-| `flow` | `flow.js` | `push`, `publish`: writes to the hub and, from it, to GitHub. |
+| `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
@@ -145,7 +145,7 @@ flowchart TB
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
-| `flow.js` | Commands | `flow push` and `flow publish`. | `json-output`, `status-common` |
+| `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
@@ -176,6 +176,7 @@ flowchart LR
   subgraph agents["Agent files"]
     rules["Rules file<br/>~/.claude/CLAUDE.md or --file"]
     mcp["MCP config<br/>~/.claude.json, ~/.codex/config.toml"]
+    skill["Skill files<br/>~/.claude/skills/skill-workflow"]
   end
   tpl["modules/sync-bare<br/>rules template"]
 
@@ -184,6 +185,7 @@ flowchart LR
   project([project]) -- writes --> reg
   sync([sync, uninstall, restore]) -- writes --> rules
   sync -- writes --> bak
+  sync -- "writes, removes" --> skill
   tpl -.-> sync
   doctorfix(["doctor --fix"]) -- writes --> mcp
   doctorfix -- writes --> bak
@@ -193,17 +195,19 @@ flowchart LR
   mcp -.-> doctorcheck([doctor])
 
   status --> hub(["Hub over SSH"])
-  flow([flow]) -- pushes --> hub
-  hub -- "flow publish" --> github
+  flow([flow]) -- "push, pull" --> hub
+  hub -- "publish pushes, pull fetches" --> github
+  flow -- "merge, with gh" --> github
   doctorcheck --> engram(["engram binary, local"])
-  upgrade([upgrade]) --> github(["GitHub releases API"])
+  upgrade([upgrade]) --> releases(["GitHub releases API"])
+  github(["GitHub repository"])
   doctorcheck --> http(["Engram HTTP /health"])
   doctorcheck --> hub
 ```
 
-Solid arrows write, dotted arrows read. The hub and the GitHub API are only
-contacted by `status git|unison`, `upgrade` and `doctor --remote`; GitHub is
-never queried by `status`, which shows the last known state.
+Solid arrows write, dotted arrows read. The hub and GitHub are only contacted by
+`flow`, `status git|unison`, `upgrade` and `doctor --remote`; GitHub is never
+queried by `status`, which shows the last known state.
 
 ## 4. Menu tree
 

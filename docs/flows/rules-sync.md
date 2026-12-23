@@ -7,7 +7,8 @@ Modules: `cli.js`, `sync.js`, `uninstall.js`, `backup.js`, `markers.js`,
 
 The responsibility: keep one marker-delimited block of rules inside each agent
 file, change nothing outside the markers, and snapshot every file before it is
-overwritten.
+overwritten or removed. With the Claude target it also owns the files of
+[the skill](#the-skill).
 
 ## install
 
@@ -36,9 +37,10 @@ flowchart TD
 flowchart TD
   start(["sync [--dry-run]"]) --> cfg{"config.json exists?"}
   cfg -- no --> stop(["Exit 1: run install"])
-  cfg -- yes --> render["renderModule<br/>modules/sync-bare + OS template + values"]
+  cfg -- yes --> render["renderModule and skillPlan<br/>modules/ + OS template + values"]
   render --> plan["For each target:<br/>resolveTarget, read file, injectSection"]
-  plan --> need{"Dry run, or nothing changed?"}
+  plan --> skill["Claude target: add the skill files"]
+  skill --> need{"Dry run, or nothing changed?"}
   need -- yes --> rep(["Report: unchanged, created, updated<br/>(would be, when dry run)"])
   need -- no --> snap["createSnapshot of the existing files that change"]
   snap --> write["Write the files<br/>(temporary file, then rename)"]

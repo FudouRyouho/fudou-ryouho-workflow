@@ -2,6 +2,10 @@
 
 ## The trigger phrase is the authorization
 
+This applies to targets that carry the full rules. The Claude target with the skill installed gets
+the short block instead: an order in the current turn, usually a `/skill-workflow` invocation,
+authorizes the steps it names and nothing else.
+
 Each operation runs only on its exact trigger phrase. The phrase is the explicit authorization, with two limits:
 
 - **Scope**: it covers `<host>` and that one operation, nothing else.
