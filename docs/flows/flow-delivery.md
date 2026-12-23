@@ -32,7 +32,8 @@ flowchart TD
   `--no-checks`. It does not audit, pull or retarget stacked pull requests: it
   names them. It is not in the project menu. If `gh` accepts the merge but it
   cannot be confirmed, `merged` is `null` and the exit code is 2.
-- `pull` refuses uncommitted tracked changes. A hub that is only ahead of GitHub
+- `pull` refuses uncommitted tracked changes, and never overwrites an ignored
+  file that the update tracks. A hub that is only ahead of GitHub
   keeps its commits; a divergence on the hub or the PC stops it, and the
   checkout stays on its branch. A tag moved on GitHub also stops the hub step:
   tags are never overwritten. Exit 1: PC not touched. Exit 2: hub updated,

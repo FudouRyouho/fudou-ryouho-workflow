@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
 
+// Stands in for PowerShell: the Windows user variable reads as unset.
+const userUnset = () => ({ status: 0, stdout: '' });
+
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'frw doctor '));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -13,7 +16,7 @@ function fixture(t) {
   fs.writeFileSync(file, JSON.stringify(config));
   const run = async (argv, answers = [], ui, extra = {}) => {
     const logs = [];
-    const code = await main(argv, { home, env:{ FUDOU_RYOUHO_WORKFLOW_HOME:home, PATH:'' },
+    const code = await main(argv, { home, run: userUnset, env:{ FUDOU_RYOUHO_WORKFLOW_HOME:home, PATH:'' },
       log:s=>logs.push(s), ask:async()=>answers.shift(), interactive:!!ui, ui, ...extra });
     return { code, text:logs.join('\n') };
   };
@@ -89,7 +92,7 @@ test('changed files invalidate the confirmed plan before any backup', async t =>
   const target=path.join(home,'.claude.json');
   fs.writeFileSync(target,'{}');
   const log=[];
-  const code=await main(['doctor','engram','--fix'],{home,env:{FUDOU_RYOUHO_WORKFLOW_HOME:home,PATH:''},
+  const code=await main(['doctor','engram','--fix'],{home,run:userUnset,env:{FUDOU_RYOUHO_WORKFLOW_HOME:home,PATH:''},
     log:s=>log.push(s),ask: async question=>{
       if (question.startsWith('Repair (')) return 'claude';
       fs.writeFileSync(target,'{"external":true}');
