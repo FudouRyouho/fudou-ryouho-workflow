@@ -36,8 +36,9 @@ function fixture(t) {
   const archive = path.join(root, 'state');
   for (const dir of [pc, replica, archive]) fs.mkdirSync(dir, { recursive: true });
   const env = { ...process.env, UNISON: archive, HOME: root, USERPROFILE: root,
-    GIT_CONFIG_GLOBAL: path.join(root, 'empty'), GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: path.join(root, 'global.config'), GIT_CONFIG_NOSYSTEM: '1',
     GIT_ALLOW_PROTOCOL: 'file', FUDOU_RYOUHO_WORKFLOW_HOME: root };
+  fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n');
   const git = (...args) => execFileSync('git', args, { cwd: pc, env, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'master');
   git('remote', 'add', 'origin', 'lab@hub:projects/study/study.git');
@@ -91,7 +92,7 @@ function fixture(t) {
     assert.equal(snapshot(root), before);
     return out;
   }
-  return { root, remote, replica, archive, check, seed, git, shell, previews: () => previews };
+  return { root, env, remote, replica, archive, check, seed, git, shell, previews: () => previews };
 }
 
 test('manifest mismatch, absence and unsafe paths stop before preview', async t => {
@@ -221,4 +222,13 @@ test('absolute hubHome keeps the preview inside the configured lab home', async 
   });
   assert.equal(process.cwd(), prev);
   assert.match(seen[0], /src="\/tmp\/workflow-lab\/\.unison"/);
+});
+
+// `git commit` starts maintenance in the background, and its lock files come and go
+// while snapshot() reads the folder.
+test('the git of the fixture starts no background maintenance', (t) => {
+  const { root, env, git } = fixture(t);
+  env.GIT_TRACE = path.join(root, 'trace.log');
+  git('-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid', 'commit', '-qm', 'traced', '--allow-empty');
+  assert.doesNotMatch(fs.readFileSync(env.GIT_TRACE, 'utf8'), /maintenance run|gc --auto/);
 });
