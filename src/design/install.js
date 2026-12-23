@@ -5,6 +5,7 @@ import { writeFileAtomic } from '../atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from '../backup.js';
 import { dataDir, loadConfig } from '../config.js';
 import { BIN } from '../paths.js';
+import { designFolders } from './folders.js';
 import { cliVersion } from '../version.js';
 
 // Every installed file carries the mark, so what is ours can be told apart
@@ -120,7 +121,7 @@ function apply(rows, { dir, home, env, dryRun }) {
 
 /** Everything is planned, and unreadable settings refused, before the first write. */
 export function installDesign(options) {
-  const build = path.join(options.dir, 'design', 'current');
+  const build = designFolders(options.dir).contents.current;
   if (!fs.existsSync(path.join(build, 'skills'))) throw new Error('The design engine has no skills to install. Run "fudou-ryouho-workflow design build" first.');
   return apply([...skillRows(build, skillsDir(options)), registration(options)], options);
 }

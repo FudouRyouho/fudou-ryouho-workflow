@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compareVersions, defaultFetchLatest, repoSlug } from '../upgrade.js';
+import { compareVersions, defaultFetchLatest, repoSlug } from '../release.js';
 import { COPIED, engineSources, requireStripTypes } from './build.js';
 import { PATCHES } from './patches.js';
 import { downloadRelease, fetchSource, PIN } from './upstream.js';
@@ -37,8 +37,7 @@ export async function checkDesign({ dir, log, fetchLatest, pin = PIN, patches = 
   if (!/^v?\d+(\.\d+)+[\w.-]*$/.test(latest)) throw new Error(`"${latest}" is not a release name this command understands.`);
   if (compareVersions(latest, pin.tag) <= 0) return { latest, newer: false };
   const strip = requireStripTypes(stripTypes);
-  const root = path.join(dir, 'design');
-  const before = fetchSource({ root, pin, log });
+  const before = fetchSource({ dir, pin, log });
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-design-check-'));
   try {
     log(`Reading ${latest} from ${pin.url}`);

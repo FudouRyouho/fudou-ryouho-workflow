@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { designFolders } from './folders.js';
 import { renameFolder } from './rename.js';
 
 // The gentle-shell release the design engine is built from. The tag is what
@@ -60,18 +61,18 @@ export function downloadRelease({ url, tag, into }) {
  * A new folder for unfinished work, always inside `work`: whatever an
  * interrupted build leaves is there, and "uninstall --purge" deletes it by name.
  */
-export function workFolder(root) {
-  const work = path.join(root, 'work');
+export function workFolder(dir) {
+  const { work } = designFolders(dir).contents;
   fs.mkdirSync(work, { recursive: true });
   return fs.mkdtempSync(path.join(work, 'build-'));
 }
 
-/** The pinned release as a bare clone in `root`, fetched only when it is not there yet. */
-export function fetchSource({ root, pin, log }) {
-  const repo = path.join(root, 'source.git');
+/** The pinned release as a bare clone in the data directory, fetched only when it is not there yet. */
+export function fetchSource({ dir, pin, log }) {
+  const repo = designFolders(dir).contents.source;
   if (tagCommit(repo, pin.tag) !== pin.commit) {
     log(`Fetching ${pin.tag} from ${pin.url}`);
-    const incoming = workFolder(root);
+    const incoming = workFolder(dir);
     try {
       const commit = clone({ url: pin.url, tag: pin.tag, into: incoming });
       if (commit !== pin.commit) {
