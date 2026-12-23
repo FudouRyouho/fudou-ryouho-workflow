@@ -442,3 +442,23 @@ test('a merge that cannot be confirmed is not reported as failed, and only a git
     assert.equal(f.merges()[0][4], 'owner/study');
   }
 });
+
+test('pull refuses to overwrite a local ignored file that the update tracks', async t => {
+  const f = fixture(t);
+  // The hub default branch gains a tracked file that this checkout ignores.
+  const work = path.join(f.root, 'work');
+  f.git(f.root, 'clone', '-q', f.github, work);
+  fs.writeFileSync(path.join(work, 'notes.txt'), 'from the remote\n');
+  f.git(work, 'add', 'notes.txt');
+  f.git(work, '-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid', 'commit', '-qm', 'track notes');
+  f.git(work, 'push', '-q', 'origin', 'HEAD:master');
+  fs.writeFileSync(path.join(f.pc, '.git', 'info', 'exclude'), 'notes.txt\n');
+  fs.writeFileSync(path.join(f.pc, 'notes.txt'), 'my own notes\n');
+
+  const result = await f.run('pull');
+
+  assert.equal(result.code, 2);
+  assert.match(result.output, /notes\.txt/);
+  assert.equal(fs.readFileSync(path.join(f.pc, 'notes.txt'), 'utf8'), 'my own notes\n');
+  assert.equal(f.current(), 'feat/x');
+});

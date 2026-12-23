@@ -190,7 +190,7 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
   };
   let state = 'updated';
   if (!has()) {
-    git('switch', '-c', branch, tip);
+    git('switch', '--no-overwrite-ignore', '-c', branch, tip);
     try { git('branch', '--set-upstream-to=origin/' + branch); } catch { /* no tracking ref yet */ }
   } else {
     const ref = 'refs/heads/' + branch;
@@ -198,8 +198,8 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
       throw new Error('Local ' + branch + ' and the hub have diverged.');
     }
     if (contains(ref, tip)) state = git('rev-parse', ref) === tip ? 'already up to date' : 'ahead of the hub';
-    git('switch', branch);
-    try { git('merge', '--ff-only', tip); }
+    git('switch', '--no-overwrite-ignore', branch);
+    try { git('merge', '--ff-only', '--no-overwrite-ignore', tip); }
     catch (error) {
       // The merge failure is the one worth reporting, even if going back fails too.
       try { git('switch', from); } catch { /* the checkout stays on the default branch */ }
@@ -262,7 +262,7 @@ export function runFlow(args, io) {
   if (options.dryRun && pull) {
     // The default branch and its tip are only known once the hub answers.
     result.commands = [sshCommand(pullScript(repo)), gitSsh + 'git fetch origin',
-      'git switch <default branch>', 'git merge --ff-only <hub tip>'];
+      'git switch --no-overwrite-ignore <default branch>', 'git merge --ff-only --no-overwrite-ignore <hub tip>'];
   } else if (options.dryRun) {
     // POSIX shell form of exactly what would run.
     result.commands = [`${gitSsh}git push origin ${quote(refspec)}`];
