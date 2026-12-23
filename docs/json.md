@@ -21,7 +21,7 @@
 | `project list`, `project discover` | `{ roots, projects }` |
 | `project show`, `add`, `enable`, `disable` | one project |
 | `project status`, `status` | `{ name, git, unison }` (a channel not asked for is absent) |
-| `flow push`, `flow publish` | `{ name, branch, commit, uncommitted, hub, github, error? }`; with `--dry-run`, `commands` replaces `hub` and `github` |
+| `flow push`, `flow publish` | `{ name, branch, commit, destination, uncommitted, hub, github, error? }`; with `--dry-run`, `commands` replaces `hub` and `github` |
 | `project flow push`, `project flow publish` | as `flow` |
 | `config show` | the stored config: `{ values, targets, version, ... }` |
 | `doctor` | `{ configured: false, mode, setup }` when Engram is off or unset |

@@ -158,13 +158,14 @@ export async function runMenu({ ui, run, dir, home }) {
     const preview = await run([...argv, '--dry-run', '--json']);
     const answer = JSON.parse(preview.text);
     if (preview.code !== 0) return ui.show(title, answer.error, true);
-    const { branch, commit, uncommitted } = answer.data;
+    const { branch, commit, destination, uncommitted } = answer.data;
     const lines = ['Branch: ' + branch + ' @ ' + commit.slice(0, 7)];
     if (uncommitted.length) lines.push('Not committed (will not be sent): ' + uncommitted.join(', '));
     lines.push('Sends to: ' + (step === 'publish' ? 'hub → GitHub' : 'hub'));
+    lines.push('Hub: ' + destination);
     ui.show(title, lines.join('\n'), false);
-    if (!(await ui.confirm({ message: 'Continue?', initialValue: false }))) return undefined;
-    return exec(title, argv);
+    if (!(await ui.confirm({ message: (step === 'publish' ? 'Publish ' + branch + ' to GitHub?' : 'Push ' + branch + ' to the hub?'), initialValue: false }))) return undefined;
+    return exec(title, [...argv, '--expect', [destination, branch, commit].join(' ')]);
   };
 
   const projectMenu = async (project) => {

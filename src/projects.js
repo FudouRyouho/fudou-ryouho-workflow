@@ -69,14 +69,17 @@ function projectStatus(args, io) {
 
 // `flow` for a registered name or a path, from any directory.
 function projectFlow(args, io) {
-  const flags = args.filter(a => a.startsWith('--'));
-  const [step, selector, ...extra] = args.filter(a => !a.startsWith('--'));
+  const rest = [...args];
+  const at = rest.indexOf('--expect');
+  const expect = at < 0 ? [] : rest.splice(at, 2);
+  const flags = rest.filter(a => a.startsWith('--'));
+  const [step, selector, ...extra] = rest.filter(a => !a.startsWith('--'));
   if (!['push', 'publish'].includes(step) || extra.length || flags.some(f => f !== '--dry-run')) {
     throw new Error('Usage: project flow push|publish [name|path] [--dry-run] [--json]');
   }
   const cwd = selector ? resolveProject(io.dir, selector, 'publishing') : process.cwd();
   const config = loadConfig(io.dir);
-  return runFlow([step, '--path', cwd, ...flags], { ...io, config: config?.values ?? {} });
+  return runFlow([step, '--path', cwd, ...flags, ...expect], { ...io, config: config?.values ?? {} });
 }
 
 export function projectCommand(args, io) {

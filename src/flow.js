@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { currentProject, gitAt, hubDirectory, quote, ssh, sshOptions } from './status-common.js';
 import { jsonResult } from './json-output.js';
 
-const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish [--path <checkout>] [--dry-run] [--json]';
+const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish [--path <checkout>] [--dry-run] [--expect <preview>] [--json]';
 
 function parse(args) {
   const [step, ...rest] = args;
@@ -11,6 +11,7 @@ function parse(args) {
   const options = { step, dryRun: false };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--dry-run') options.dryRun = true;
+    else if (rest[i] === '--expect' && rest[i + 1]) options.expect = rest[++i];
     else if (rest[i] === '--path' && rest[i + 1] && !rest[i + 1].startsWith('--')) options.path = rest[++i];
     else throw new Error(USAGE);
   }
@@ -45,11 +46,11 @@ function preflight(host, hubHome, step, cwd) {
 }
 
 // The hub publishes and then answers where both sides ended up.
-function publishScript({ repo, ref }) {
+function publishScript({ repo, ref, refspec }) {
   return `set -eu
 cd ${hubDirectory(repo)}
 test "$(git rev-parse --is-bare-repository)" = true
-git push github ${quote(ref + ':' + ref)} >&2
+git push github ${quote(refspec)} >&2
 git rev-parse --verify ${quote(ref)}
 git ls-remote github ${quote(ref)} | cut -f1
 `;
@@ -75,15 +76,22 @@ export function runFlow(args, io) {
   const { name, branch, repo, ref, commit, uncommitted } =
     preflight(config.host, config.hubHome, options.step, cwd);
   const publish = options.step === 'publish';
-  const push = ['push', 'origin', ref + ':' + ref];
-  const result = { name, branch, commit, uncommitted };
+  // The commit, not the branch, is what gets sent: later commits stay behind.
+  const refspec = commit + ':' + ref;
+  const destination = config.host + ':' + repo;
+  // Spaces cannot appear in a host, a hub path or a branch name.
+  if (options.expect && options.expect !== [destination, branch, commit].join(' ')) {
+    throw new Error('The checkout changed since the preview. Nothing was sent.');
+  }
+  const push = ['push', 'origin', refspec];
+  const result = { name, branch, commit, destination, uncommitted };
   let code = 0;
 
   if (options.dryRun) {
     // POSIX shell form of exactly what would run.
-    result.commands = [`GIT_SSH_COMMAND=${quote(pushEnv(env).GIT_SSH_COMMAND)} git push origin ${quote(ref + ':' + ref)}`];
+    result.commands = [`GIT_SSH_COMMAND=${quote(pushEnv(env).GIT_SSH_COMMAND)} git push origin ${quote(refspec)}`];
     if (publish) {
-      result.commands.push(`ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${publishScript({ repo, ref })}EOF`);
+      result.commands.push(`ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${publishScript({ repo, ref, refspec })}EOF`);
     }
   } else {
     result.hub = 'pushed';
@@ -96,7 +104,7 @@ export function runFlow(args, io) {
     }
     if (publish && !code) {
       try {
-        const tips = flowSSH(config.host, publishScript({ repo, ref })).trim().split(/\r?\n/);
+        const tips = flowSSH(config.host, publishScript({ repo, ref, refspec })).trim().split(/\r?\n/);
         if (tips.length !== 2 || tips.some(tip => tip !== commit)) {
           throw new Error('The hub and GitHub did not end on ' + commit.slice(0, 7) + '.');
         }

@@ -25,6 +25,9 @@ flowchart TD
 ```
 
 - Never forces and never deletes a branch.
+- The commit found by the preflight is what is sent, on both hops.
+- `--expect "<destination> <branch> <commit>"` refuses when any of them differs
+  from a previous `--dry-run`; the menu uses it after its confirmation.
 - Uncommitted changes are listed and do not block: only commits travel.
 - `--dry-run` runs nothing and prints what would run in POSIX shell form,
   including the script sent to the hub. `--path` selects a checkout.

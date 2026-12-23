@@ -16,7 +16,9 @@ function fakeUi(answers) {
   const next = (kind, opts) => {
     seen.push({ kind, message: opts?.message, options: opts?.options?.map((o) => o.value), placeholder: opts?.placeholder, validate: opts?.validate });
     if (!queue.length) throw new Error(`unexpected prompt: ${kind} "${opts?.message}"`);
-    return queue.shift();
+    const answer = queue.shift();
+    // A function answers after changing something while the prompt is open.
+    return typeof answer === 'function' ? answer() : answer;
   };
   const shown = [];
   return {
@@ -391,6 +393,8 @@ test('the project menu previews push and publish, runs them only when confirmed 
   assert.match(preview, new RegExp('Branch: main @ ' + commit.slice(0, 7)));
   assert.match(preview, /not committed.*notes\.md/i);
   assert.match(preview, /hub → GitHub/);
+  assert.match(preview, /u@h:projects\/study\/study\.git/);
+  assert.equal(ui.seen.find(p => p.kind === 'confirm').message, 'Publish main to GitHub?');
   assert.doesNotMatch(preview, /set -eu|GIT_SSH_COMMAND/);
 
   ({ ui } = await s.menu(['projects', 'path', folder, 'push', true, ...leave], io));
@@ -401,6 +405,21 @@ test('the project menu previews push and publish, runs them only when confirmed 
   ({ ui } = await s.menu(['projects', 'path', folder, 'publish', true, ...leave], io));
   assert.deepEqual(calls, ['push', 'ssh']);
   assert.match(ui.shown.at(-1).text, /GitHub: published/);
+
+  // Whatever changes while the question is open, nothing else is sent.
+  const identity = ['-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid'];
+  for (const change of [
+    () => git(...identity, 'commit', '-qm', 'late', '--allow-empty'),
+    () => git('switch', '-qc', 'other'),
+    () => git('remote', 'set-url', 'origin', 'u@h:projects/zzz/zzz.git'),
+  ]) {
+    calls.length = 0;
+    ({ ui } = await s.menu(['projects', 'path', folder, 'publish', () => { change(); return true; }, ...leave], io));
+    assert.deepEqual(calls, []);
+    assert.equal(ui.shown.at(-1).isError, true);
+    assert.match(ui.shown.at(-1).text, /changed since the preview/i);
+  }
+  git('remote', 'set-url', 'origin', 'u@h:projects/study/study.git');
 
   calls.length = 0;
   ({ ui } = await s.menu(['projects', 'path', folder, 'add', 'disable', ...leave], io));

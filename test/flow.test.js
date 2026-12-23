@@ -128,7 +128,7 @@ test('dry run prints the exact commands and runs none', async t => {
   assert.deepEqual(f.calls, []);
   assert.equal(f.tip(f.hub, 'refs/heads/feat/$x;y'), null);
   const [push, publish] = JSON.parse(result.output).data.commands;
-  assert.match(push, /^GIT_SSH_COMMAND='ssh .*IdentityAgent=none' git push origin 'refs\/heads\/feat\/\$x;y:refs\/heads\/feat\/\$x;y'$/);
+  assert.match(push, /^GIT_SSH_COMMAND='ssh .*IdentityAgent=none' git push origin '[0-9a-f]{40}:refs\/heads\/feat\/\$x;y'$/);
 
   // What was previewed is, byte for byte, what a real run sends to the hub.
   let sent;
@@ -137,6 +137,33 @@ test('dry run prints the exact commands and runs none', async t => {
   assert.equal(await main(['flow', 'publish'], { ...f.io, log() {} }), 0);
   assert.match(publish, /^ssh .*IdentityAgent=none -- lab@hub 'sh -s' <<'EOF'\n/);
   assert.equal(publish.slice(publish.indexOf('\n') + 1), sent + 'EOF');
+});
+
+test('a commit made while the push runs is not sent', async t => {
+  const f = fixture(t);
+  const previewed = f.tip(f.pc);
+  const send = f.io.flowPush;
+  f.io.flowPush = (args, options) => { f.commit('late'); return send(args, options); };
+  assert.equal(await main(['flow', 'publish'], { ...f.io, log() {} }), 0);
+  assert.notEqual(f.tip(f.pc), previewed);
+  assert.equal(f.tip(f.hub), previewed);
+  assert.equal(f.tip(f.github), previewed);
+});
+
+test('--expect refuses a destination, branch or commit other than the previewed one', async t => {
+  const f = fixture(t);
+  const preview = JSON.parse((await f.run('push', '--dry-run', '--json')).output).data;
+  assert.equal(preview.destination, 'lab@hub:projects/study/study.git');
+  const expected = [preview.destination, preview.branch, preview.commit];
+  for (const index of [0, 1, 2]) {
+    const wrong = expected.map((part, i) => i === index ? part + '0' : part).join(' ');
+    const result = await f.run('push', '--expect', wrong);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, /changed since the preview/);
+  }
+  assert.deepEqual(f.calls, []);
+  const result = await f.run('push', '--expect', expected.join(' '));
+  assert.equal(result.code, 0, result.output);
 });
 
 test('--path selects another checkout', async t => {
