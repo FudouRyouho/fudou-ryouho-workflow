@@ -1,6 +1,6 @@
 # Flow: delivery
 
-Command: `flow` (push, publish). Modules: `flow.js`, `status-common.js`.
+Commands: `flow` (push, publish) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
 Back to the [architecture map](../architecture.md).
 
 The responsibility: run the deterministic git and ssh steps that move a branch,
@@ -10,6 +10,7 @@ so that nobody composes those lines by hand.
 |---|---|
 | `flow push` | Pushes the current branch to the hub. |
 | `flow publish` | `flow push`, then from the hub to GitHub. |
+| `project flow push\|publish [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
 
 ```mermaid
 flowchart TD

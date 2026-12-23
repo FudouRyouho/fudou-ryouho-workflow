@@ -171,3 +171,41 @@ test('unknown subcommands and options are refused', async t => {
   }
   assert.deepEqual(calls, []);
 });
+
+test('project flow selects a registered checkout or a path from any directory', async t => {
+  const { root, pc, hub, io, calls, tip } = fixture(t);
+  const call = async (...args) => {
+    const lines = [];
+    const code = await main(['project', ...args], { ...io, cwd: root, log: line => lines.push(line) });
+    return { code, output: lines.join('\n') };
+  };
+  assert.equal((await call('add', pc, '--name', 'study')).code, 0);
+
+  let result = await call('flow', 'push', 'study', '--dry-run', '--json');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(JSON.parse(result.output).data.commands.length, 1);
+  assert.deepEqual(calls, []);
+
+  result = await call('flow', 'push', 'study');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(tip(hub), tip(pc));
+
+  result = await call('flow', 'publish', pc);
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /GitHub: published/);
+
+  calls.length = 0;
+  assert.equal((await call('disable', 'study')).code, 0);
+  for (const [args, message] of [
+    [['flow', 'push', 'study'], /disabled.*before publishing/i],
+    [['flow', 'push', 'unknown'], /not registered/],
+    [['flow', 'push', 'study', 'extra'], /Usage: project flow/],
+    [['flow', 'push', '--path', pc], /Usage: project flow/],
+    [['flow', 'merge', 'study'], /Usage: /],
+  ]) {
+    result = await call(...args);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, message);
+  }
+  assert.deepEqual(calls, []);
+});

@@ -41,7 +41,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `config` | `config-cmd.js` | `path`, `show`, `get`, `set`. |
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
-| `project` | `projects.js` | Registry and `project status`. |
+| `project` | `projects.js` | Registry, `project status` and `project flow`. |
 | `flow` | `flow.js` | `push`, `publish`: writes to the hub and, from it, to GitHub. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
@@ -74,13 +74,14 @@ flowchart LR
   status --> statusjs["status.js"]
   project --> projectsjs["projects.js"]
   projectsjs -- "project status" --> statusjs
+  projectsjs -- "project flow" --> flowjs
   doctor --> doctorjs["doctor.js"]
 ```
 
 ## 2. Layers and modules
 
 Imports flow down the layers. Same-layer imports are limited to these:
-`projects.js` uses `status.js`, `uninstall.js` uses `sync.js` (module ids),
+`projects.js` uses `status.js` and `flow.js`, `uninstall.js` uses `sync.js` (module ids),
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 and `engram-projects.js` uses `registry.js` and `engram-launcher.js`.
 
@@ -140,7 +141,7 @@ flowchart TB
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
-| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `json-output`, `registry`, `status`, `status-common` |
+| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push` and `flow publish`. | `json-output`, `status-common` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
