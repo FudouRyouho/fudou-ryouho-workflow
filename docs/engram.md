@@ -115,3 +115,7 @@ fudou-ryouho-workflow engram save <file> --title <title> [--topic <key>] [--type
 
 The project is the one of the current checkout. Files over 50000 bytes and files
 that are not UTF-8 text are refused.
+
+If the Windows user variable cannot be read, `doctor engram` reports `unknown`
+and neither `--fix` nor `uninstall` changes the block. `uninstall` also stops,
+naming the file, when it cannot safely edit one that holds FRW content.

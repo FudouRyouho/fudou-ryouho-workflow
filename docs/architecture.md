@@ -152,7 +152,7 @@ flowchart TB
 | `tui.js` | Entry | Interactive menu; builds argv and calls `run`. | `projects`, `config`, `backup`, `targets` |
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
 | `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
-| `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `paths`, `render`, `targets` |
+| `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `atomic-write`, `paths`, `render`, `targets` |
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
@@ -185,7 +185,7 @@ flowchart TB
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config`, `ssh-options` |
 | `config.js` | Foundation | Data directory, settings validation, load and save. | `atomic-write`, `render` |
 | `render.js` | Foundation | Fills the rules template with values. | none |
-| `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. | none |
+| `atomic-write.js` | Foundation | Replaces a file through a temporary file and a rename; keeps mode and symbolic links. Reads the files to rewrite, refusing anything that is not UTF-8. | none |
 | `json-output.js` | Foundation | The one JSON envelope every `--json` command answers with (see `docs/json.md`). | none |
 | `ssh-options.js` | Foundation | The ssh options every call shares, plus the isolated set used by status probes. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |

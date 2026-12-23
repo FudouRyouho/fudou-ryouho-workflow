@@ -48,7 +48,8 @@ flowchart TD
   prune --> rep
 ```
 
-New files have nothing to snapshot. Malformed markers are refused by
+New files have nothing to snapshot. A file that is not UTF-8 text is refused
+before anything is written. Malformed markers are refused by
 `injectSection` before anything is written.
 
 ## uninstall

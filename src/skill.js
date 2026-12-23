@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderFile } from './render.js';
 import { claudeDir, resolveTarget } from './targets.js';
+import { readUtf8 } from './atomic-write.js';
 import { MODULES_DIR } from './paths.js';
 
 const NAME = 'skill-workflow';
@@ -33,7 +34,7 @@ export function skillPlan({ targets, values, home, env, platform }) {
   if (foreign(where)) return [{ file: dir, status: 'skipped' }];
   return files().map(name => {
     const file = path.join(dir, name);
-    const before = read(file);
+    const before = fs.existsSync(file) ? readUtf8(file) : null;
     const after = renderFile(path.join(source, name), path.join(MODULES_DIR, 'sync-bare', 'os'), values, platform) + '\n';
     return { file, exists: before !== null, after, status: after === before ? 'unchanged' : before === null ? 'created' : 'updated' };
   });

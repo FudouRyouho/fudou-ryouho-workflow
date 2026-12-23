@@ -35,6 +35,8 @@ function readPlain(file) {
   } catch (error) { return error.code === 'ENOENT' ? null : undefined; }
 }
 
+const contains = (file, text) => { try { return fs.readFileSync(file, 'latin1').includes(text); } catch { return false; } };
+
 function userVariable({ env, platform, run = spawnSync }, value) {
   if (platform !== 'win32') return undefined;
   const set = value !== undefined;
@@ -43,7 +45,9 @@ function userVariable({ env, platform, run = spawnSync }, value) {
   const result = run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script],
     { env: set ? { ...env, FRW_VALUE: value } : env, encoding: 'utf8', timeout: 15000, windowsHide: true });
   if (set && result.status !== 0) throw new Error('Cannot set the user variable ' + VARIABLE + '.');
-  return result.status === 0 ? result.stdout.trim() || undefined : undefined;
+  // A failed read is not an unset variable: acting on it loses the user's value.
+  if (!set && result.status !== 0) throw new Error('Cannot read the user variable ' + VARIABLE + '. Nothing was changed.');
+  return set ? undefined : result.stdout.trim() || undefined;
 }
 
 function agentFiles({ home, env }) {
@@ -123,7 +127,11 @@ function localStore(home, blocker) {
 /** Read-only. Returns the "local-store" row and the "guard" row, which carries what --fix would change. */
 export function inspectGuard(context) {
   const { home, env, platform } = context;
-  const user = userVariable(context);
+  let user;
+  try { user = userVariable(context); }
+  catch (error) {
+    return ['local-store', 'guard'].map((name) => ({ name, status: 'unknown', detail: error.message }));
+  }
   const blocker = [user, env[VARIABLE]].find(isFile);
   const persistent = platform === 'win32' ? isFile(user) : !!blocker;
   const value = blocker ?? path.join(home, BLOCKER);
@@ -208,6 +216,10 @@ export function removeGuard(context) {
   const { settings, rules } = agentFiles(context);
   const changes = rules.map(({ file }) => ({ file, before: readPlain(file) })).filter((c) => c.before)
     .map((c) => ({ ...c, after: injectSection(c.before, SECTION_ID, '') })).filter((c) => c.after !== c.before);
+  // A file with our content that cannot be rewritten stops everything, so the record survives.
+  const unsafe = [...rules.map(({ file }) => file).filter((file) => readPlain(file) === undefined && contains(file, SECTION_ID)),
+    ...(settings && record?.settings && readPlain(settings) === undefined ? [settings] : [])];
+  if (unsafe.length) throw new Error('Cannot safely edit: ' + unsafe.join(', ') + '. The Engram block was left in place.');
   if (!record && !changes.length) return [];
   for (const c of changes) c.remove = !c.after.trim() && record?.created.includes(c.file);
   const before = settings && record?.settings ? readPlain(settings) : null;

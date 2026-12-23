@@ -35,6 +35,15 @@ function fixture(t, { platform = 'win32', engram = remote } = {}) {
   return { home, settings, rules, user, run, cli };
 }
 
+// Adds a rules target, so uninstall has something of its own to remove.
+function withTarget(home, file) {
+  const config = path.join(home, 'config.json');
+  const data = JSON.parse(fs.readFileSync(config, 'utf8'));
+  Object.assign(data.values, { ghUser: 'g', unisonRemote: '/u' });
+  fs.writeFileSync(config, JSON.stringify({ ...data, targets: [{ file }] }));
+  return file;
+}
+
 test('doctor reports the open local store and writes nothing', async (t) => {
   const { home, settings, rules, user, cli } = fixture(t);
   const before = [fs.readFileSync(settings, 'utf8'), fs.readFileSync(rules, 'utf8')];
@@ -185,7 +194,7 @@ test('--fix asks what to repair and lists the valid choices on a wrong one', asy
   const { home, user } = fixture(t);
   const asked = [];
   const logs = [];
-  const code = await main(['doctor', 'engram', '--fix'], { home, platform: 'win32', run: () => ({ status: 1, stdout: '' }),
+  const code = await main(['doctor', 'engram', '--fix'], { home, platform: 'win32', run: () => ({ status: 0, stdout: '' }),
     env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' }, interactive: false, log: (s) => logs.push(s),
     ask: async (question) => { asked.push(question); return 'claude'; } });
   assert.equal(code, 1);
@@ -214,4 +223,53 @@ test('a reverted fix leaves no record behind', (t) => {
   applyGuard(inspectGuard(context)[1], context)();
   assert.equal(user.value, undefined);
   assert.equal(fs.existsSync(path.join(home, 'engram-guard.json')), false);
+});
+
+test('a user variable that cannot be read stops --fix and uninstall before any change', async (t) => {
+  const { home, settings, rules, user, run } = fixture(t);
+  withTarget(home, rules);
+  let readable = true;
+  const flaky = (command, args, options) => (readable || args.at(-1).includes('SetEnvironmentVariable')
+    ? run(command, args, options) : { status: 1, stdout: '' });
+  const cli = async (argv, answers = []) => {
+    const logs = [];
+    const code = await main(argv, { home, platform: 'win32', run: flaky, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' },
+      log: (s) => logs.push(s), ask: async () => answers.shift(), interactive: false });
+    return { code, text: logs.join('\n') };
+  };
+  assert.equal((await cli(['sync'])).code, 0);
+  user.value = 'D:\\my\\engram';
+  readable = false;
+  const before = fs.readFileSync(settings, 'utf8');
+  const fix = await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  assert.match(fix.text, /guard: unknown .*Cannot read the user variable/);
+  assert.equal(user.value, 'D:\\my\\engram');
+  assert.equal(fs.readFileSync(settings, 'utf8'), before);
+
+  readable = true;
+  user.value = undefined;
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const installed = [user.value, fs.readFileSync(rules, 'utf8'), fs.readFileSync(settings, 'utf8')];
+  readable = false;
+  const removed = await cli(['uninstall']);
+  assert.equal(removed.code, 1);
+  assert.match(removed.text, /Cannot read the user variable/);
+  assert.deepEqual([user.value, fs.readFileSync(rules, 'utf8'), fs.readFileSync(settings, 'utf8')], installed);
+  assert.ok(fs.existsSync(path.join(home, 'engram-local-disabled.txt')));
+  assert.ok(fs.existsSync(path.join(home, 'engram-guard.json')));
+});
+
+test('uninstall names a file it cannot safely edit and keeps the block', async (t) => {
+  const { home, rules, user, cli } = fixture(t);
+  const target = withTarget(home, path.join(home, 'notes.md'));
+  assert.equal((await cli(['sync'])).code, 0);
+  const synced = fs.readFileSync(target, 'utf8');
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  fs.linkSync(rules, rules + '.hard');
+  const { code, text } = await cli(['uninstall']);
+  assert.equal(code, 1);
+  assert.match(text, /Cannot safely edit: .*CLAUDE\.md/);
+  assert.ok(user.value);
+  assert.ok(fs.existsSync(path.join(home, 'engram-guard.json')));
+  assert.equal(fs.readFileSync(target, 'utf8'), synced);
 });
