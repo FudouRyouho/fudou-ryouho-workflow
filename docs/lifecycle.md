@@ -1,5 +1,8 @@
 # Session lifecycle
 
+The phrases below belong to the full rules. With the `/skill-workflow` skill the same steps run
+through `flow push`, `publish`, `merge` and `pull`, ordered in the invocation or a later message.
+
 1. **Open**: "pull local", then "realiza el unison sync". Nothing is edited locally yet, so only incoming changes apply. The agent reminds the owner if either is pending.
 2. **Work** on a feature branch and commit.
 3. **Close**: the agent lists what is pending and asks.
