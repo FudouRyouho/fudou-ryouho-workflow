@@ -199,6 +199,9 @@ usage, configuration or repository context. Diagnostics go to stdout.
 - `modules/skill-workflow/`: the `/skill-workflow` skill. `install` and `sync` write it to
   `~/.claude/skills/skill-workflow/` when the Claude target is configured; only you can invoke it.
   `uninstall` removes its files, and a skill of that name that the CLI did not write is left alone.
+  Where it is installed, the Claude `CLAUDE.md` gets the short block of
+  `modules/sync-bare/rules-claude.md`, which only proposes the skill; other targets keep the
+  full rules.
 
 ## Credits
 
