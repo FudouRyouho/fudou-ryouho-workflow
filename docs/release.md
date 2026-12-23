@@ -41,10 +41,7 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
-
-## Not verified
-
-- The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.
+- The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
 
 ## v0.7.0: delivery and design
 
