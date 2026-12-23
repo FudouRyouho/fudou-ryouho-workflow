@@ -70,16 +70,21 @@ function projectStatus(args, io) {
 // `flow` for a registered name or a path, from any directory.
 function projectFlow(args, io) {
   const rest = [...args];
-  const at = rest.indexOf('--expect');
-  const expect = at < 0 ? [] : rest.splice(at, 2);
+  const valued = ['--expect', '--head'].flatMap(flag => {
+    const at = rest.indexOf(flag);
+    return at < 0 ? [] : rest.splice(at, 2);
+  });
   const flags = rest.filter(a => a.startsWith('--'));
-  const [step, selector, ...extra] = rest.filter(a => !a.startsWith('--'));
-  if (!['push', 'publish', 'pull'].includes(step) || extra.length || flags.some(f => f !== '--dry-run')) {
-    throw new Error('Usage: project flow push|publish|pull [name|path] [--dry-run] [--json]');
+  const [step, ...positional] = rest.filter(a => !a.startsWith('--'));
+  const pr = step === 'merge' ? positional.splice(0, 1) : [];
+  const [selector, ...extra] = positional;
+  if (!['push', 'publish', 'pull', 'merge'].includes(step) || extra.length
+    || flags.some(f => f !== '--dry-run' && f !== '--no-checks')) {
+    throw new Error('Usage: project flow push|publish|pull [name|path] | merge <pr> [name|path] --head <commit> [--dry-run] [--json]');
   }
   const cwd = selector ? resolveProject(io.dir, selector, 'publishing') : process.cwd();
   const config = loadConfig(io.dir);
-  return runFlow([step, '--path', cwd, ...flags, ...expect], { ...io, config: config?.values ?? {} });
+  return runFlow([step, ...pr, '--path', cwd, ...flags, ...valued], { ...io, config: config?.values ?? {} });
 }
 
 export function projectCommand(args, io) {
@@ -89,7 +94,7 @@ export function projectCommand(args, io) {
   if (action === 'status') return projectStatus(rest, { ...io, json });
   if (action === 'flow') return projectFlow(rest, { ...io, json });
   const registry = load(dir);
-  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish|pull [name|path]'); };
+  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish|pull|merge'); };
   if (action === 'list' && !rest.length) {
     return report({ roots: registry.roots, projects: describe(registry.projects) }, json, log);
   }

@@ -324,3 +324,121 @@ test('pull says so when there is nothing to bring', async t => {
   assert.match(result.output, /PC: ahead of the hub/);
   assert.equal(f.tip(f.pc, 'refs/heads/master'), ahead);
 });
+
+const head = 'a'.repeat(40);
+const ready = { state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', headRefOid: head, headRefName: 'feat/x',
+  baseRefName: 'main', statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }] };
+
+// GitHub is a stub: the pull request it shows, the ones stacked on it, and the merge.
+function merging(t, pr = {}, options = {}) {
+  const f = fixture(t);
+  const gh = [];
+  let merged = false;
+  f.io.flowSSH = (host, script) => {
+    f.calls.push('ssh');
+    assert.match(script, /git remote get-url github/);
+    return (options.url ?? 'https://github.com/owner/study.git') + '\n';
+  };
+  f.io.flowGh = args => {
+    gh.push(args);
+    if (args[1] === 'merge') {
+      if (options.refuse) throw Object.assign(new Error('gh'), { stderr: 'Base branch was modified.' });
+      merged = true;
+      return '';
+    }
+    if (args[1] === 'list') return JSON.stringify(options.stacked ?? []);
+    return JSON.stringify({ ...ready, ...pr, ...(merged ? { state: 'MERGED' } : {}) });
+  };
+  return { ...f, gh, merges: () => gh.filter(args => args[1] === 'merge') };
+}
+
+test('merge merges exactly the audited head and reports what is stacked on it', async t => {
+  const f = merging(t, {}, { stacked: [{ number: 8 }] });
+  const result = await f.run('merge', '7', '--head', head);
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(f.merges(), [['pr', 'merge', '7', '--repo', 'owner/study', '--merge', '--match-head-commit', head]]);
+  assert.match(result.output, /Merged: #7 into main/);
+  assert.match(result.output, /#8/);
+  assert.match(result.output, /flow pull/);
+});
+
+test('merge refuses without touching the pull request', async t => {
+  for (const [pr, args, message] of [
+    [{}, ['7'], /--head/],
+    [{}, ['7', '--head', 'abc123'], /full commit/],
+    [{ headRefOid: 'b'.repeat(40) }, ['7', '--head', head], /head is bbbbbbb/],
+    [{ state: 'CLOSED' }, ['7', '--head', head], /is closed/],
+    [{ isDraft: true }, ['7', '--head', head], /draft/],
+    [{ mergeable: 'CONFLICTING' }, ['7', '--head', head], /not mergeable/],
+    [{ statusCheckRollup: [{ name: 'test', status: 'IN_PROGRESS', conclusion: '' }] }, ['7', '--head', head], /pending: test/],
+    [{ statusCheckRollup: [{ context: 'ci', state: 'FAILURE' }] }, ['7', '--head', head], /failing: ci/],
+    [{ statusCheckRollup: [] }, ['7', '--head', head], /no checks.*--no-checks/i],
+  ]) {
+    const f = merging(t, pr);
+    const result = await f.run('merge', ...args);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, message);
+    assert.deepEqual(f.merges(), []);
+  }
+});
+
+test('merge accepts no checks only when told, and reports a refused or foreign target', async t => {
+  let f = merging(t, { statusCheckRollup: [] });
+  assert.equal((await f.run('merge', '7', '--head', head, '--no-checks')).code, 0);
+  assert.equal(f.merges().length, 1);
+
+  f = merging(t, {}, { refuse: true });
+  let result = await f.run('merge', '7', '--head', head, '--json');
+  assert.equal(result.code, 2, result.output);
+  assert.equal(JSON.parse(result.output).data.merged, false);
+  assert.match(result.output, /Base branch was modified/);
+
+  f = merging(t, {}, { url: 'git@example.invalid:owner/study.git' });
+  result = await f.run('merge', '7', '--head', head);
+  assert.equal(result.code, 1, result.output);
+  assert.deepEqual(f.gh, []);
+});
+
+test('merge dry-run runs nothing, and project flow merge selects a checkout', async t => {
+  const f = merging(t);
+  let result = await f.run('merge', '7', '--head', head, '--dry-run');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, new RegExp('gh pr merge 7 --repo <owner/name> --merge --match-head-commit ' + head));
+  assert.deepEqual([f.calls, f.gh], [[], []]);
+
+  const call = async (...args) => {
+    const lines = [];
+    const code = await main(['project', ...args], { ...f.io, cwd: f.root, log: line => lines.push(line) });
+    return { code, output: lines.join('\n') };
+  };
+  await call('add', f.pc, '--name', 'study');
+  result = await call('flow', 'merge', '7', 'study', '--head', head);
+  assert.equal(result.code, 0, result.output);
+  assert.equal(f.merges().length, 1);
+});
+
+test('a merge that cannot be confirmed is not reported as failed, and only a github.com remote is used', async t => {
+  let f = merging(t);
+  const answer = f.io.flowGh;
+  let views = 0;
+  f.io.flowGh = args => {
+    if (args[1] === 'view' && ++views > 1) throw new Error('timeout talking to api');
+    return answer(args);
+  };
+  let result = await f.run('merge', '7', '--head', head, '--json');
+  assert.equal(result.code, 2, result.output);
+  assert.equal(JSON.parse(result.output).data.merged, null);
+  assert.match(result.output, /gh accepted the merge, but it could not be confirmed/);
+  assert.doesNotMatch(result.output, /Merge failed/);
+
+  f = merging(t, {}, { url: 'https://example.com/github.com/evil/study' });
+  result = await f.run('merge', '7', '--head', head);
+  assert.equal(result.code, 1, result.output);
+  assert.deepEqual(f.gh, []);
+
+  for (const url of ['git@github.com:owner/study.git', 'ssh://git@github.com/owner/study']) {
+    f = merging(t, {}, { url });
+    assert.equal((await f.run('merge', '7', '--head', head)).code, 0);
+    assert.equal(f.merges()[0][4], 'owner/study');
+  }
+});

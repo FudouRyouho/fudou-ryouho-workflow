@@ -9,7 +9,8 @@ Each operation runs only on its exact trigger phrase. The phrase is the explicit
 
 The agent never infers a trigger from context. "It looks like you want to push" is not a trigger.
 
-`flow push`, `flow publish` and `flow pull` run these steps from the CLI. They do not
+`flow push`, `flow publish` and `flow pull` run these steps from the CLI, and
+`flow merge` merges a pull request from the PC. They do not
 authorize anything: an agent still needs the matching order before running them.
 
 ## Why

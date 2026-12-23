@@ -3,24 +3,38 @@ import { execFileSync } from 'node:child_process';
 import { currentProject, gitAt, hubDirectory, quote, ssh, sshOptions } from './status-common.js';
 import { jsonResult } from './json-output.js';
 
-const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish|pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]';
+const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish|pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]\n       fudou-ryouho-workflow flow merge <pr> --head <commit> [--no-checks] [--path <checkout>] [--dry-run] [--json]';
 
 function parse(args) {
   const [step, ...rest] = args;
-  if (!['push', 'publish', 'pull'].includes(step)) throw new Error(USAGE);
+  if (!['push', 'publish', 'pull', 'merge'].includes(step)) throw new Error(USAGE);
   const options = { step, dryRun: false };
+  const merge = step === 'merge';
+  if (merge) {
+    options.pr = rest.shift();
+    if (!/^[1-9]\d*$/.test(options.pr ?? '')) throw new Error(USAGE);
+  }
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--dry-run') options.dryRun = true;
-    else if (rest[i] === '--expect' && rest[i + 1]) options.expect = rest[++i];
+    else if (!merge && rest[i] === '--expect' && rest[i + 1]) options.expect = rest[++i];
+    else if (merge && rest[i] === '--head' && rest[i + 1]) options.head = rest[++i];
+    else if (merge && rest[i] === '--no-checks') options.noChecks = true;
     else if (rest[i] === '--path' && rest[i + 1] && !rest[i + 1].startsWith('--')) options.path = rest[++i];
     else throw new Error(USAGE);
   }
+  // The commit that was audited: merging anything newer would skip the audit.
+  if (merge && !options.head) throw new Error('flow merge needs --head with the audited commit.');
+  if (merge && !/^[0-9a-f]{40}$/.test(options.head)) throw new Error('--head needs the full commit id (40 hex characters).');
   return options;
 }
 
 // Unlike the read-only helpers in status-common, this one has to reach the hub.
 function gitRemote(args, { cwd, env }) {
   return execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe', timeout: 120000 });
+}
+
+function gh(args) {
+  return execFileSync('gh', args, { encoding: 'utf8', stdio: 'pipe', timeout: 120000 });
 }
 
 function pushEnv(env) {
@@ -31,6 +45,111 @@ function pushEnv(env) {
 }
 
 const reason = error => String(error.stderr ?? '').trim().split(/\r?\n/).slice(-3).join(' ') || error.message;
+
+// The hub's `github` remote names the repository; the PC has no such remote.
+const githubScript = repo => `set -eu
+cd ${hubDirectory(repo)}
+git remote get-url github
+`;
+
+// Names of the checks that are not green, split by why.
+function checks(rollup) {
+  const failing = [];
+  const pending = [];
+  for (const check of rollup) {
+    const name = check.name ?? check.context;
+    const state = check.status ? (check.status === 'COMPLETED' ? check.conclusion : 'PENDING') : check.state;
+    if (['PENDING', 'EXPECTED'].includes(state)) pending.push(name);
+    else if (!['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(state)) failing.push(name);
+  }
+  return { failing, pending };
+}
+
+// Why this pull request must not be merged, or nothing.
+function refusal(pr, { head, noChecks }) {
+  if (pr.state !== 'OPEN') return 'The pull request is ' + pr.state.toLowerCase() + '.';
+  if (pr.isDraft) return 'The pull request is a draft.';
+  if (pr.headRefOid !== head) {
+    return 'Its head is ' + pr.headRefOid.slice(0, 7) + ', not the audited ' + head.slice(0, 7) + '.';
+  }
+  if (pr.mergeable !== 'MERGEABLE') return 'The pull request is not mergeable (' + pr.mergeable + ').';
+  const rollup = pr.statusCheckRollup ?? [];
+  const { failing, pending } = checks(rollup);
+  if (failing.length) return 'Checks failing: ' + failing.join(', ');
+  if (pending.length) return 'Checks pending: ' + pending.join(', ');
+  if (!rollup.length && !noChecks) return 'The pull request has no checks yet. Use --no-checks if it has none.';
+  return null;
+}
+
+function runMerge(options, io) {
+  const { config, log, json, flowSSH = ssh, flowGh = gh } = io;
+  const cwd = options.path ? path.resolve(options.path) : io.cwd;
+  const { name, repo } = currentProject(config.host, config.hubHome, 'merge', cwd, 'flow merge');
+  const { pr, head } = options;
+  const mergeArgs = repository => ['pr', 'merge', pr, '--repo', repository, '--merge', '--match-head-commit', head];
+  const result = { name, pr: Number(pr), head };
+  let code = 0;
+
+  if (options.dryRun) {
+    // The repository is only known once the hub answers.
+    result.commands = [
+      `ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${githubScript(repo)}EOF`,
+      `gh pr view ${pr} --repo <owner/name>`,
+      'gh ' + mergeArgs('<owner/name>').join(' '),
+    ];
+  } else {
+    const url = flowSSH(config.host, githubScript(repo)).trim();
+    const repository = /^(?:https:\/\/(?:[^/@]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1];
+    if (!repository) throw new Error('The github remote on the hub is not a GitHub repository.');
+    const view = () => JSON.parse(flowGh(['pr', 'view', pr, '--repo', repository, '--json',
+      'state,isDraft,mergeable,headRefOid,headRefName,baseRefName,statusCheckRollup']));
+    const found = view();
+    const refused = refusal(found, options);
+    if (refused) throw new Error(refused + ' Nothing was merged.');
+    Object.assign(result, { repository, branch: found.headRefName, base: found.baseRefName, merged: false, stacked: [] });
+    let accepted = false;
+    try {
+      flowGh(mergeArgs(repository));
+      accepted = true;
+      result.merged = view().state === 'MERGED';
+      if (!result.merged) throw new Error('GitHub does not show it as merged yet.');
+    } catch (error) {
+      // Once gh accepted, calling it a failure could hide a merge that happened.
+      if (accepted) result.merged = null;
+      result.error = (accepted ? 'gh accepted the merge, but it could not be confirmed; check the pull request: '
+        : 'Merge failed: ') + reason(error);
+      code = 2;
+    }
+    if (result.merged) {
+      // Reported only: retargeting and deleting branches stay with the owner.
+      try {
+        result.stacked = JSON.parse(flowGh(['pr', 'list', '--repo', repository, '--base', found.headRefName,
+          '--limit', '100', '--json', 'number'])).map(other => other.number);
+      } catch (error) {
+        result.warning = 'Could not list pull requests stacked on it: ' + reason(error);
+      }
+    }
+  }
+
+  if (json) log(jsonResult(code, result));
+  else printMerge(result, log);
+  return code;
+}
+
+function printMerge(result, log) {
+  log('Project: ' + result.name);
+  if (result.commands) {
+    for (const command of result.commands) log('would run: ' + command);
+    return;
+  }
+  if (!result.merged) return log('Error: ' + result.error);
+  log('Merged: #' + result.pr + ' into ' + result.base + ' at ' + result.head.slice(0, 7));
+  if (result.stacked.length) {
+    log('Stacked on ' + result.branch + ', retarget by hand: ' + result.stacked.map(n => '#' + n).join(', '));
+  }
+  if (result.warning) log('Warning: ' + result.warning);
+  log('Next: flow pull');
+}
 
 // Everything that can be refused is refused here, before the first write.
 function preflight(host, hubHome, step, cwd) {
@@ -118,6 +237,7 @@ function print(result, log) {
 export function runFlow(args, io) {
   const { config, env, log, json, flowPush = gitRemote, flowSSH = ssh } = io;
   const options = parse(args);
+  if (options.step === 'merge') return runMerge(options, io);
   const cwd = options.path ? path.resolve(options.path) : io.cwd;
   const { name, branch, repo, ref, commit, uncommitted } =
     preflight(config.host, config.hubHome, options.step, cwd);
