@@ -56,9 +56,11 @@ fudou-ryouho-workflow upgrade
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `project status [name or path] [git or unison]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
+| `project flow push\|publish [name or path] [--dry-run] [--json]` | `flow` for a registered project or a path, from anywhere. A disabled project is refused. |
 | `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
 | `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |
 | `status git` | Compare the active branch with the hub and its last-known GitHub ref. See [Git status](#inspect-git-synchronization). |
+| `flow push\|publish [--path <checkout>] [--dry-run] [--json]` | Sends the current branch to the hub; `publish` then sends it from the hub to GitHub. Never forces. See [delivery flow](docs/flows/flow-delivery.md). |
 | `sync [--dry-run]` | Re-renders the block from the saved config and updates every target. |
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep`. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
@@ -129,8 +131,10 @@ to inspect another checkout.
 
 The interactive menu always starts at the main menu. Under **Projects**, choose
 **Open current repository**, **Open by path**, or **Registered projects**.
-Opening a checkout is local. Only selecting a workflow status channel queries
-the hub. After a check, select another channel or go back to the same project.
+Opening a checkout is local. Only selecting a workflow status channel, or
+confirming **Push to hub** or **Publish to GitHub**, contacts the hub. Both show
+the branch and what will not be sent first, and default to not continuing; they
+are hidden for a disabled project. After a check, select another channel or go back to the same project.
 Registration changes refresh the project menu. **Change project** returns to
 Projects; **Back** or cancel goes up one level. Discovery asks before applying.
 

@@ -1,0 +1,238 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/cli.js';
+
+const origin = 'lab@hub:projects/study/study.git';
+
+// A PC checkout, its hub bare repository and a bare "GitHub", all on disk.
+// Git and the hub script really run; only the SSH transport is replaced.
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-flow-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const pc = path.join(root, 'pc');
+  const hub = path.join(root, 'projects/study/study.git');
+  const github = path.join(root, 'github.git');
+  const env = { ...process.env, HOME: root, USERPROFILE: root, FUDOU_RYOUHO_WORKFLOW_HOME: root,
+    GIT_CONFIG_GLOBAL: path.join(root, 'empty'), GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'file' };
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const local = (...args) => git(pc, ...args);
+  const commit = label => local('-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid',
+    'commit', '-qm', label, '--allow-empty');
+  git(root, 'init', '-q', '-b', 'master', pc);
+  commit('base');
+  git(root, 'clone', '-q', '--bare', '--no-local', pc, hub);
+  git(root, 'clone', '-q', '--bare', '--no-local', pc, github);
+  git(hub, 'remote', 'add', 'github', github);
+  local('remote', 'add', 'origin', origin);
+  local('switch', '-qc', 'feat/x');
+  commit('work');
+  fs.writeFileSync(path.join(root, 'config.json'), JSON.stringify({ values: { host: 'lab@hub' }, targets: [] }));
+
+  const sh = process.platform === 'win32'
+    ? path.resolve(local('--exec-path'), '../../../bin/sh.exe') : 'sh';
+  const calls = [];
+  const io = {
+    env, cwd: pc,
+    flowPush(args, options) {
+      calls.push('push');
+      assert.match(options.env.GIT_SSH_COMMAND, /IdentityAgent=none/);
+      const replaced = args.map(a => a === 'origin' ? hub : a);
+      return execFileSync('git', replaced, { cwd: options.cwd, env, encoding: 'utf8', stdio: 'pipe' });
+    },
+    flowSSH(host, script) {
+      calls.push('ssh');
+      assert.equal(host, 'lab@hub');
+      return execFileSync(sh, ['-s'], { cwd: root, input: script, env, encoding: 'utf8', stdio: 'pipe' });
+    },
+  };
+  async function run(...args) {
+    const lines = [];
+    const code = await main(['flow', ...args], { ...io, log: line => lines.push(line) });
+    return { code, output: lines.join('\n') };
+  }
+  const tip = (repo, ref = 'refs/heads/feat/x') => {
+    try { return git(repo, 'rev-parse', '--verify', '--quiet', ref); } catch { return null; }
+  };
+  return { root, pc, hub, github, local, commit, calls, io, run, tip };
+}
+
+test('push sends the current branch to the hub only', async t => {
+  const { pc, hub, github, run, tip } = fixture(t);
+  const result = await run('push');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(tip(hub), tip(pc));
+  assert.equal(tip(github), null);
+  assert.match(result.output, /feat\/x/);
+  assert.match(result.output, /Hub: pushed/);
+});
+
+test('publish sends the branch to the hub and then to GitHub', async t => {
+  const { pc, hub, github, calls, run, tip } = fixture(t);
+  const result = await run('publish');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(tip(hub), tip(pc));
+  assert.equal(tip(github), tip(pc));
+  assert.deepEqual(calls, ['push', 'ssh']);
+  assert.match(result.output, /GitHub: published/);
+});
+
+test('uncommitted changes are listed and do not block', async t => {
+  const { pc, hub, run, tip } = fixture(t);
+  fs.writeFileSync(path.join(pc, 'draft.txt'), 'x');
+  const result = await run('push');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /not committed.*draft\.txt/s);
+  assert.equal(tip(hub), tip(pc));
+});
+
+test('a rejected hub push stops publish before GitHub and forces nothing', async t => {
+  const { pc, hub, github, local, commit, calls, run, tip } = fixture(t);
+  assert.equal((await run('push')).code, 0);
+  const onHub = tip(hub);
+  local('reset', '-q', '--hard', 'HEAD~1');
+  commit('rewritten');
+  calls.length = 0;
+  const result = await run('publish');
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /Hub push failed/);
+  assert.deepEqual(calls, ['push']);
+  assert.equal(tip(hub), onHub);
+  assert.notEqual(tip(hub), tip(pc));
+  assert.equal(tip(github), null);
+});
+
+test('a GitHub failure is a partial result that keeps the hub push', async t => {
+  const { pc, hub, github, run, tip } = fixture(t);
+  fs.rmSync(github, { recursive: true, force: true });
+  const result = await run('publish', '--json');
+  assert.equal(result.code, 2, result.output);
+  const answer = JSON.parse(result.output);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.data.hub, 'pushed');
+  assert.equal(answer.data.github, 'failed');
+  assert.equal(answer.data.commit, tip(pc));
+  assert.ok(answer.data.error);
+  assert.equal(tip(hub), tip(pc));
+});
+
+test('dry run prints the exact commands and runs none', async t => {
+  const f = fixture(t);
+  // A branch name that a shell would expand if it were printed unquoted.
+  f.local('switch', '-qc', 'feat/$x;y');
+  const result = await f.run('publish', '--dry-run', '--json');
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.tip(f.hub, 'refs/heads/feat/$x;y'), null);
+  const [push, publish] = JSON.parse(result.output).data.commands;
+  assert.match(push, /^GIT_SSH_COMMAND='ssh .*IdentityAgent=none' git push origin '[0-9a-f]{40}:refs\/heads\/feat\/\$x;y'$/);
+
+  // What was previewed is, byte for byte, what a real run sends to the hub.
+  let sent;
+  const transport = f.io.flowSSH;
+  f.io.flowSSH = (host, script) => { sent = script; return transport(host, script); };
+  assert.equal(await main(['flow', 'publish'], { ...f.io, log() {} }), 0);
+  assert.match(publish, /^ssh .*IdentityAgent=none -- lab@hub 'sh -s' <<'EOF'\n/);
+  assert.equal(publish.slice(publish.indexOf('\n') + 1), sent + 'EOF');
+});
+
+test('a commit made while the push runs is not sent', async t => {
+  const f = fixture(t);
+  const previewed = f.tip(f.pc);
+  const send = f.io.flowPush;
+  f.io.flowPush = (args, options) => { f.commit('late'); return send(args, options); };
+  assert.equal(await main(['flow', 'publish'], { ...f.io, log() {} }), 0);
+  assert.notEqual(f.tip(f.pc), previewed);
+  assert.equal(f.tip(f.hub), previewed);
+  assert.equal(f.tip(f.github), previewed);
+});
+
+test('--expect refuses a destination, branch or commit other than the previewed one', async t => {
+  const f = fixture(t);
+  const preview = JSON.parse((await f.run('push', '--dry-run', '--json')).output).data;
+  assert.equal(preview.destination, 'lab@hub:projects/study/study.git');
+  const expected = [preview.destination, preview.branch, preview.commit];
+  for (const index of [0, 1, 2]) {
+    const wrong = expected.map((part, i) => i === index ? part + '0' : part).join(' ');
+    const result = await f.run('push', '--expect', wrong);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, /changed since the preview/);
+  }
+  assert.deepEqual(f.calls, []);
+  const result = await f.run('push', '--expect', expected.join(' '));
+  assert.equal(result.code, 0, result.output);
+});
+
+test('--path selects another checkout', async t => {
+  const { root, pc, hub, io, tip } = fixture(t);
+  const code = await main(['flow', 'push', '--path', pc], { ...io, cwd: root, log() {} });
+  assert.equal(code, 0);
+  assert.equal(tip(hub), tip(pc));
+});
+
+test('nothing is sent from a foreign origin, a redirected push URL or a detached HEAD', async t => {
+  const cases = [
+    [f => f.local('remote', 'set-url', 'origin', 'evil:projects/study/study.git'), /configured hub/],
+    [f => f.local('remote', 'set-url', '--push', 'origin', 'evil:projects/study/study.git'), /push URL/],
+    [f => f.local('switch', '-q', '--detach'), /flow push.*named branch/],
+  ];
+  for (const [arrange, message] of cases) {
+    const f = fixture(t);
+    arrange(f);
+    const result = await f.run('push');
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, message);
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test('unknown subcommands and options are refused', async t => {
+  const { run, calls } = fixture(t);
+  for (const args of [[], ['merge'], ['push', '--force'], ['push', '--path']]) {
+    const result = await run(...args);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, /Usage: .*flow push\|publish/);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('project flow selects a registered checkout or a path from any directory', async t => {
+  const { root, pc, hub, io, calls, tip } = fixture(t);
+  const call = async (...args) => {
+    const lines = [];
+    const code = await main(['project', ...args], { ...io, cwd: root, log: line => lines.push(line) });
+    return { code, output: lines.join('\n') };
+  };
+  assert.equal((await call('add', pc, '--name', 'study')).code, 0);
+
+  let result = await call('flow', 'push', 'study', '--dry-run', '--json');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(JSON.parse(result.output).data.commands.length, 1);
+  assert.deepEqual(calls, []);
+
+  result = await call('flow', 'push', 'study');
+  assert.equal(result.code, 0, result.output);
+  assert.equal(tip(hub), tip(pc));
+
+  result = await call('flow', 'publish', pc);
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /GitHub: published/);
+
+  calls.length = 0;
+  assert.equal((await call('disable', 'study')).code, 0);
+  for (const [args, message] of [
+    [['flow', 'push', 'study'], /disabled.*before publishing/i],
+    [['flow', 'push', 'unknown'], /not registered/],
+    [['flow', 'push', 'study', 'extra'], /Usage: project flow/],
+    [['flow', 'push', '--path', pc], /Usage: project flow/],
+    [['flow', 'merge', 'study'], /Usage: /],
+  ]) {
+    result = await call(...args);
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, message);
+  }
+  assert.deepEqual(calls, []);
+});

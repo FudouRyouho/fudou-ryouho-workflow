@@ -1,0 +1,36 @@
+# Flow: delivery
+
+Commands: `flow` (push, publish) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
+Back to the [architecture map](../architecture.md).
+
+The responsibility: run the deterministic git and ssh steps that move a branch,
+so that nobody composes those lines by hand.
+
+| Command | Effect |
+|---|---|
+| `flow push` | Pushes the current branch to the hub. |
+| `flow publish` | `flow push`, then from the hub to GitHub. |
+| `project flow push\|publish [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
+
+```mermaid
+flowchart TD
+  cmd(["flow push or publish"]) --> pre{"Preflight<br/>named branch, origin is the configured hub,<br/>push URL equals fetch URL"}
+  pre -- refused --> stop1["exit 1, nothing sent"]
+  pre -- ok --> push["git push origin branch"]
+  push -- rejected --> stop2["exit 1, GitHub not attempted"]
+  push -- publish --> hub["on the hub: git push github branch<br/>then compare both tips with the local commit"]
+  push -- "push only" --> done["exit 0"]
+  hub -- failed --> partial["exit 2, the hub keeps the branch"]
+  hub -- same commit --> done
+```
+
+- Never forces and never deletes a branch.
+- The commit found by the preflight is what is sent, on both hops.
+- `--expect "<destination> <branch> <commit>"` refuses when any of them differs
+  from a previous `--dry-run`; the menu uses it after its confirmation.
+- Uncommitted changes are listed and do not block: only commits travel.
+- `--dry-run` runs nothing and prints what would run in POSIX shell form,
+  including the script sent to the hub. `--path` selects a checkout.
+- `--json` uses the [envelope](../json.md).
+- Both transports use the isolated ssh options: no agent, no shared connection.
+- The command does not decide whether publishing is authorized.

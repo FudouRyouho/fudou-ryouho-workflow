@@ -22,6 +22,7 @@ of the responsibility you are touching.
 | Put the managed rules block into agent files, and undo it | `install`, `sync`, `uninstall`, `backup`, `restore`, `upgrade` | [Rules sync](flows/rules-sync.md) |
 | What is the workflow state of a checkout? | `status`, `project` | [Projects and status](flows/projects-status.md) |
 | Does my Engram setup work, and can it be repaired? | `doctor` | [Engram diagnosis](flows/engram-diagnosis.md) |
+| Send a branch to the hub and to GitHub | `flow` | [Delivery](flows/flow-delivery.md) |
 | Where do values and targets live? | `config`, `target` | [State and files](#3-state-and-files) |
 
 ## 1. Command map
@@ -40,7 +41,8 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `config` | `config-cmd.js` | `path`, `show`, `get`, `set`. |
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
-| `project` | `projects.js` | Registry and `project status`. |
+| `project` | `projects.js` | Registry, `project status` and `project flow`. |
+| `flow` | `flow.js` | `push`, `publish`: writes to the hub and, from it, to GitHub. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
@@ -56,6 +58,8 @@ flowchart LR
   cli --> upgrade([upgrade])
   cli --> config([config, target])
   cli --> status([status])
+  cli --> flow([flow])
+  flow --> flowjs["flow.js"]
   cli --> project([project])
   cli --> doctor([doctor])
 
@@ -70,14 +74,15 @@ flowchart LR
   status --> statusjs["status.js"]
   project --> projectsjs["projects.js"]
   projectsjs -- "project status" --> statusjs
+  projectsjs -- "project flow" --> flowjs
   doctor --> doctorjs["doctor.js"]
 ```
 
 ## 2. Layers and modules
 
 Imports flow down the layers. Same-layer imports are limited to these:
-`projects.js` uses `status.js`, `uninstall.js` uses `sync.js` (module ids),
-`status-git.js` and `status-unison.js` use `status-common.js`,
+`projects.js` uses `status.js` and `flow.js`, `uninstall.js` uses `sync.js` (module ids),
+`flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 and `engram-projects.js` uses `registry.js` and `engram-launcher.js`.
 
 ```mermaid
@@ -98,6 +103,7 @@ flowchart TB
     doctorjs["doctor.js"]
     projectsjs["projects.js"]
     statusjs["status.js"]
+    flowjs["flow.js"]
   end
   subgraph L3["Checks and services"]
     direction LR
@@ -135,12 +141,13 @@ flowchart TB
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
-| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status. | `config`, `json-output`, `registry`, `status`, `status-common` |
+| `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
+| `flow.js` | Commands | `flow push` and `flow publish`. | `json-output`, `status-common` |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
-| `status-common.js` | Services | Local git, SSH and project-name helpers. | `ssh-options` |
+| `status-common.js` | Services | Local git, SSH, hub path quoting and project-name helpers. | `ssh-options` |
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
@@ -184,6 +191,8 @@ flowchart LR
   mcp -.-> doctorcheck([doctor])
 
   status --> hub(["Hub over SSH"])
+  flow([flow]) -- pushes --> hub
+  hub -- "flow publish" --> github
   doctorcheck --> engram(["engram binary, local"])
   upgrade([upgrade]) --> github(["GitHub releases API"])
   doctorcheck --> http(["Engram HTTP /health"])
@@ -225,6 +234,7 @@ flowchart LR
   p3 --> pm
   pm{{"Project menu"}}
   pm --> w["Workflow status<br/>status git, unison"]
+  pm --> f["Push to hub, Publish to GitHub<br/>project flow push, publish<br/>preview, then confirm"]
   pm --> d["Diagnose Engram<br/>doctor engram --project"]
   pm --> r["Register project<br/>project add"]
   pm --> s["Inspect registration<br/>project show"]

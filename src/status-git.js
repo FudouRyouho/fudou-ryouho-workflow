@@ -1,13 +1,11 @@
-import { gitAt, currentProject, ssh } from './status-common.js';
+import { gitAt, currentProject, hubDirectory, quote, ssh } from './status-common.js';
 
 // One observation on the hub. Resolve tips once. Only commit IDs cross SSH;
 // the GitHub comparison is made where both histories are already present.
 function hubScript(repo, branch) {
-  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
-  const directory = repo.startsWith('/') ? quote(repo) : '"$HOME"/' + quote(repo);
   return `set -eu
 export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_NO_REPLACE_OBJECTS=1
-cd ${directory}
+cd ${hubDirectory(repo)}
 test "$(git rev-parse --is-bare-repository)" = true
 branch=${quote(branch)}
 if ! hub=$(git rev-parse --verify --quiet "refs/heads/$branch"); then

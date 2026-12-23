@@ -16,9 +16,14 @@ export function gitAt(cwd, ...args) {
   }).trimEnd();
 }
 
-export function currentProject(host, hubHome, channel, cwd) {
+export const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+
+// A hub repository as a shell word: absolute, or under the remote home.
+export const hubDirectory = repo => repo.startsWith('/') ? quote(repo) : '"$HOME"/' + quote(repo);
+
+export function currentProject(host, hubHome, channel, cwd, command = 'status ' + channel) {
   if (typeof host !== 'string' || !/^(?:[\w.][\w.-]*@)?[\w][\w.-]*$/.test(host)) {
-    throw new Error('Configure a valid hub host before running status ' + channel + '.');
+    throw new Error('Configure a valid hub host before running ' + command + '.');
   }
   let branch;
   if (channel === 'git') {
@@ -26,7 +31,7 @@ export function currentProject(host, hubHome, channel, cwd) {
       branch = gitAt(cwd, 'symbolic-ref', '--quiet', 'HEAD');
       if (!branch.startsWith('refs/heads/')) throw new Error();
     } catch {
-      throw new Error('Run status git inside a Git repository on a named branch.');
+      throw new Error('Run ' + command + ' inside a Git repository on a named branch.');
     }
   }
 

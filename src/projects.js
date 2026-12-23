@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { runStatus } from './status.js';
+import { runFlow } from './flow.js';
 import { jsonResult } from './json-output.js';
 import { gitAt } from './status-common.js';
 import { key, validName, load, save, inspect, candidate, describe, select, resolveProject } from './registry.js';
@@ -66,13 +67,29 @@ function projectStatus(args, io) {
   return runStatus({ channel, cwd, config: config?.values ?? {} }, io);
 }
 
+// `flow` for a registered name or a path, from any directory.
+function projectFlow(args, io) {
+  const rest = [...args];
+  const at = rest.indexOf('--expect');
+  const expect = at < 0 ? [] : rest.splice(at, 2);
+  const flags = rest.filter(a => a.startsWith('--'));
+  const [step, selector, ...extra] = rest.filter(a => !a.startsWith('--'));
+  if (!['push', 'publish'].includes(step) || extra.length || flags.some(f => f !== '--dry-run')) {
+    throw new Error('Usage: project flow push|publish [name|path] [--dry-run] [--json]');
+  }
+  const cwd = selector ? resolveProject(io.dir, selector, 'publishing') : process.cwd();
+  const config = loadConfig(io.dir);
+  return runFlow([step, '--path', cwd, ...flags, ...expect], { ...io, config: config?.values ?? {} });
+}
+
 export function projectCommand(args, io) {
   const { dir, log } = io;
   const json = args.includes('--json');
   const [action, ...rest] = args.filter(a => a !== '--json');
   if (action === 'status') return projectStatus(rest, { ...io, json });
+  if (action === 'flow') return projectFlow(rest, { ...io, json });
   const registry = load(dir);
-  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path>'); };
+  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish [name|path]'); };
   if (action === 'list' && !rest.length) {
     return report({ roots: registry.roots, projects: describe(registry.projects) }, json, log);
   }
