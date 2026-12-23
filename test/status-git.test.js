@@ -32,7 +32,8 @@ function fixture(t) {
   const pc = path.join(root, 'renamed');
   const hub = path.join(root, 'projects/study/study.git');
   const env = { ...process.env, HOME: root, USERPROFILE: root, FUDOU_RYOUHO_WORKFLOW_HOME: root,
-    GIT_CONFIG_GLOBAL: path.join(root, 'empty'), GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'file' };
+    GIT_CONFIG_GLOBAL: path.join(root, 'global.config'), GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'file' };
+  fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n');
   const git = (cwd, ...args) => execFileSync('git', args, {
     cwd, env, encoding: 'utf8', input: '', stdio: 'pipe',
   }).trim();
@@ -144,4 +145,13 @@ test('status git never contacts an unrelated host or a path outside the configur
     assert.equal(code, 1);
     assert.equal(contacted, false);
   }
+});
+
+// `git commit` starts maintenance in the background, and its lock files come and go
+// while snapshot() reads the folder.
+test('the git of the fixture starts no background maintenance', (t) => {
+  const { root, env, commit } = fixture(t);
+  env.GIT_TRACE = path.join(root, 'trace.log');
+  commit('traced');
+  assert.doesNotMatch(fs.readFileSync(env.GIT_TRACE, 'utf8'), /maintenance run|gc --auto/);
 });
