@@ -14,6 +14,8 @@ import { PACKAGE_JSON } from './paths.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
+import { designCommand } from './design/command.js';
+import { designInstalled } from './design/install.js';
 import { cliVersion } from './version.js';
 import { jsonResult, jsonError } from './json-output.js';
 
@@ -42,6 +44,10 @@ Usage:
   fudou-ryouho-workflow backup list
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync | --json]  check only: new release, local Unison; --sync then syncs
+  fudou-ryouho-workflow design build  Fetch the pinned gentle-shell release and build its design engine
+  fudou-ryouho-workflow design check  Say what the latest gentle-shell release changes in the design; changes nothing
+  fudou-ryouho-workflow design install|uninstall [--dry-run]  Add or remove the design skills and server in Claude Code
+  fudou-ryouho-workflow design mcp  Serve the design tools and canvas to an agent over stdio (started by the agent)
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
@@ -130,6 +136,7 @@ export async function main(argv, io = {}) {
       const cwd = args.length ? path.resolve(args[1]) : io.cwd;
       return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log, json: rest.includes('--json') });
     }
+    if (cmd === 'design') return await designCommand(rest, { ...io, dir, home, env, log, report });
     if (cmd === 'sync') {
       const { dryRun } = parse(rest);
       const config = loadConfig(dir);
@@ -147,6 +154,7 @@ export async function main(argv, io = {}) {
         const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
         if (hadBackups && !opts.dryRun) log('Note: the backups are gone, including the snapshot of this run, so this cannot be undone with "restore".');
+        if (designInstalled({ home, env })) log('Note: the design skills and server are still in Claude Code. Remove them with "design uninstall".');
       }
       return 0;
     }

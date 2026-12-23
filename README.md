@@ -69,6 +69,10 @@ fudou-ryouho-workflow upgrade
 | `config path\|show\|get <key>\|set <key> <value>` | Reads and edits `config.json`. Keys: `host`, `ghUser`, `unisonRemote`, `hubHome`, `backupKeep` and the `engram.*` settings. `set` applies the same validation as `install` and writes nothing on invalid input. Run `sync` afterwards. A corrupt config is reported with its path. |
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
 | `uninstall [--dry-run] [--purge] [--target claude\|--file <path>]...` | Removes only the rules block from the targets (the configured ones, or just the ones you name; no config needed then). Everything else in the files is left as it was, and the target files are never deleted. With the Claude target it also removes the files of the installed skill. Changed files are snapshotted first, so `restore --latest` undoes it. If any target has malformed markers nothing is written. `--purge` also deletes `config.json` and `backups/` from the data directory (nothing else, and the directory only if it ends up empty); the backups are gone with it. |
+| `design build` | Fetches a pinned [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) release and builds its design engine in the data directory. Needs Node 22.13+. See [design engine](docs/flows/design-engine.md). |
+| `design check` | Says what the latest gentle-shell release changes in the design module, and which text patches would stop matching. Changes nothing. See [design engine](docs/flows/design-engine.md#moving-the-pin). |
+| `design install\|uninstall [--dry-run]` | Adds or removes the design skills and the `design` MCP server in Claude Code. Needs `design build` first. See [design engine](docs/flows/design-engine.md#install). |
+| `design mcp` | Serves the design tools, the canvas and its inbox to an agent over stdio. The agent starts it. See [design engine](docs/flows/design-engine.md#serve). |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
 | `restore <id>\|--latest [--dry-run]` | Puts the files of a snapshot back at their original paths. It verifies every file against its checksum first and refuses the whole restore on any mismatch. Files that would change are snapshotted first, so a restore can be undone by restoring the "pre-restore" snapshot. Works without a config. Run `sync` afterwards if you want the current rules back. |
 | `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |
@@ -77,7 +81,7 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
-Tests: `npm test` (Node 22+). The only runtime dependency is [`@clack/prompts`](https://github.com/bombshell-dev/clack), used by the menu alone; it is loaded only when the menu opens, so the commands run without it.
+Tests: `npm test` (Node 22+). Heavy dependencies are loaded only where they are used: [`@clack/prompts`](https://github.com/bombshell-dev/clack) by the menu, and the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) with `zod` by `design mcp`.
 
 ### Manage local projects
 

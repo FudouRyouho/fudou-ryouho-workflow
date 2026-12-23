@@ -41,10 +41,11 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
 
 /** Delete only what this CLI creates in the data directory, then the directory itself if it is empty. */
 export function purgeDataDir({ dir, dryRun }) {
-  const owned = ['config.json', 'backups'].map((name) => path.join(dir, name)).filter((p) => fs.existsSync(p));
+  const owned = ['config.json', 'backups', 'design/source.git', 'design/current', 'design/current.previous'].map((name) => path.join(dir, name)).filter((p) => fs.existsSync(p));
   const hadBackups = owned.some((p) => path.basename(p) === 'backups');
   if (!dryRun) {
     for (const p of owned) fs.rmSync(p, { recursive: true, force: true });
+    try { fs.rmdirSync(path.join(dir, 'design')); } catch { /* the same */ }
     try { fs.rmdirSync(dir); owned.push(dir); } catch { /* not empty or already gone: leave it */ }
   }
   return { paths: owned, hadBackups };
