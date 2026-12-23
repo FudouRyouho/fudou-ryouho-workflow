@@ -11,12 +11,15 @@ export function createInbox() {
     // The engine's delivery callback: plain text, or text and image parts.
     deliver(message) {
       const content = typeof message === 'string' ? [{ type: 'text', text: message }] : message;
-      messages.push({ id: randomUUID().slice(0, 8), content });
+      messages.push({ id: randomUUID().slice(0, 8), content, repeated: false });
       return { queued: true };
     },
     read(confirm) {
       if (messages.length && messages[0].id === confirm) messages.shift();
-      return messages.length ? { ...messages[0], left: messages.length - 1 } : null;
+      if (!messages.length) return null;
+      const message = { ...messages[0], left: messages.length - 1 };
+      messages[0].repeated = true;
+      return message;
     },
   };
 }

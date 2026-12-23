@@ -77,8 +77,14 @@ export async function serveDesign({ dir, cwd = process.cwd() }) {
   server.registerTool('gentle_design_inbox', INBOX, ({ confirm }) => {
     const message = inbox.read(confirm);
     if (!message) return { content: [text('The inbox is empty.')] };
-    const waiting = message.left ? `${message.left} more waiting.` : 'No more waiting.';
-    return { content: [text(`Message from the canvas. ${waiting} To take it out and read the next, call gentle_design_inbox with confirm "${message.id}".`), ...message.content] };
+    const head = [
+      'Message from the canvas.',
+      // An agent that skips the last confirmation would otherwise do the work twice.
+      message.repeated ? 'It was already given to you: if you handled it, only confirm it.' : '',
+      message.left ? `${message.left} more waiting. To take this one out and read the next,` : 'This is the last one: confirm it too. To take it out,',
+      `call gentle_design_inbox with confirm "${message.id}".`,
+    ].filter(Boolean).join(' ');
+    return { content: [text(head), ...message.content] };
   });
 
   const ended = new Promise((resolve) => {

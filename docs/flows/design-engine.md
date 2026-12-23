@@ -66,7 +66,8 @@ sequenceDiagram
 - `gentle_design` and `gentle_design_comments` keep the names and parameters of
   gentle-shell. `gentle_design_inbox` is ours: Claude Code cannot be woken by a
   message, so it reads the inbox when the user asks.
-- A message stays until its id is confirmed. The inbox lives in memory: when
+- A message stays until its id is confirmed; read again, it says it was already
+  given. The inbox lives in memory: when
   the server ends, unread messages are lost, while comments, handoffs and parts
   stay in their files under `design/<slug>/`.
 - The server starts without a build and says how to make one. The canvas closes

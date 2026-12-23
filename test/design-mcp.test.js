@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,14 +21,16 @@ test('the inbox keeps a message until its id is confirmed', () => {
   const first = inbox.read();
   assert.deepEqual(first.content, [{ type: 'text', text: 'first' }]);
   assert.equal(first.left, 1);
-  assert.deepEqual(inbox.read(), first, 'reading again loses nothing');
-  assert.deepEqual(inbox.read('unknown'), first, 'an id that is not the oldest drops nothing');
+  assert.equal(first.repeated, false);
+  const again = { ...first, repeated: true };
+  assert.deepEqual(inbox.read(), again, 'reading again loses nothing and says so');
+  assert.deepEqual(inbox.read('unknown'), again, 'an id that is not the oldest drops nothing');
 
   const second = inbox.read(first.id);
   assert.notEqual(second.id, first.id);
   assert.equal(second.left, 0);
   assert.equal(second.content[1].type, 'image');
-  assert.deepEqual(inbox.read(first.id), second, 'confirming twice drops one message');
+  assert.deepEqual(inbox.read(first.id), { ...second, repeated: true }, 'confirming twice drops one message');
   assert.equal(inbox.read(second.id), null);
 });
 
@@ -91,8 +95,12 @@ check('canvas actions wait in the inbox, images included', async (s, { call }) =
   const first = await call('gentle_design_inbox');
   assert.match(text(first), /1 more/);
   const confirm = /confirm "([^"]+)"/.exec(text(first))[1];
-  assert.equal(text(await call('gentle_design_inbox')), text(first));
+  const again = text(await call('gentle_design_inbox'));
+  assert.match(again, /already given to you/);
+  assert.ok(again.includes(confirm));
   const second = await call('gentle_design_inbox', { confirm });
+  assert.match(text(second), /last one: confirm it too/);
+  assert.doesNotMatch(text(second), /already given to you/);
   assert.ok(second.content.some((c) => c.type === 'image' && c.mimeType === 'image/png'));
   assert.match(text(await call('gentle_design_inbox', { confirm: /confirm "([^"]+)"/.exec(text(second))[1] })), /empty/);
 });
@@ -111,11 +119,18 @@ check('the canvas closes with the server', async (s, { client, call }) => {
   const url = fs.readFileSync(path.join(s.root, 'project', 'url.txt'), 'utf8');
   assert.equal((await fetch(url)).status, 200);
   const { pid } = client.transport;
-  const started = Date.now();
   await client.close();
-  assert.ok(Date.now() - started < 1900, 'it ends on its own when the client leaves, without being killed');
   await assert.rejects(fetch(url));
   assert.throws(() => process.kill(pid, 0));
+});
+
+test('design mcp ends on its own when the client leaves', async () => {
+  const s = sandbox();
+  try {
+    const child = spawn(process.execPath, [bin, 'design', 'mcp'], { cwd: s.root, stdio: ['pipe', 'ignore', 'inherit'], env: { ...process.env, FUDOU_RYOUHO_WORKFLOW_HOME: s.data } });
+    child.stdin.end();
+    assert.deepEqual(await once(child, 'exit'), [0, null]);
+  } finally { s.rm(); }
 });
 
 test('design mcp takes no options', async () => {
