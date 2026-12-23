@@ -2,16 +2,18 @@
  * Each prompt leaves raw mode when it closes. On a Windows console, doing that
  * while stdin is still being read leaves a line read behind: after Esc, no key
  * arrives until Enter. `pause` stops the read one tick later, so the change of
- * mode waits for it.
+ * mode waits for it. Raw mode asked for in the meantime cancels that change.
  */
 export function stopReadingBeforeCooked(stdin) {
   const setRawMode = stdin.setRawMode?.bind(stdin);
   if (!setRawMode) return;
+  let leaving = false;
   stdin.setRawMode = (on) => {
+    leaving = !on;
     if (on) setRawMode(true);
     else {
       stdin.pause();
-      process.nextTick(() => setRawMode(false));
+      process.nextTick(() => { if (leaving) setRawMode(false); });
     }
     return stdin;
   };
