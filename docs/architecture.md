@@ -23,6 +23,7 @@ of the responsibility you are touching.
 | What is the workflow state of a checkout? | `status`, `project` | [Projects and status](flows/projects-status.md) |
 | Does my Engram setup work, and can it be repaired? | `doctor` | [Engram diagnosis](flows/engram-diagnosis.md) |
 | Send a branch to the hub and to GitHub | `flow` | [Delivery](flows/flow-delivery.md) |
+| Build the design engine from gentle-shell | `design` | [Design engine](flows/design-engine.md) |
 | Where do values and targets live? | `config`, `target` | [State and files](#3-state-and-files) |
 
 ## 1. Command map
@@ -34,7 +35,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 |---|---|---|
 | `install` | `cli.js`, `sync.js`, `config.js` | Asks for missing values, syncs, then saves the config. |
 | `sync` | `sync.js` | `--dry-run` writes nothing. |
-| `uninstall` | `uninstall.js` | `--purge` also deletes config and backups. |
+| `uninstall` | `uninstall.js` | `--purge` also deletes config, backups and the design engine. |
 | `backup` | `backup.js` | `backup list`. |
 | `restore` | `backup.js` | Snapshots the current files first. |
 | `upgrade` | `upgrade.js`, `sync.js` | Check only; `--sync` then syncs. |
@@ -43,6 +44,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js` | Registry, `project status` and `project flow`. |
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
+| `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
@@ -60,6 +62,8 @@ flowchart LR
   cli --> status([status])
   cli --> flow([flow])
   flow --> flowjs["flow.js"]
+  cli --> design([design])
+  design --> designjs["design/command.js"]
   cli --> project([project])
   cli --> doctor([doctor])
 
@@ -84,7 +88,8 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `projects.js` uses `status.js` and `flow.js`, `uninstall.js` uses `sync.js` (module ids),
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
-and `engram-projects.js` uses `registry.js` and `engram-launcher.js`.
+`engram-projects.js` uses `registry.js` and `engram-launcher.js`,
+and the `design/` modules only use each other.
 
 ```mermaid
 flowchart TB
@@ -105,6 +110,7 @@ flowchart TB
     projectsjs["projects.js"]
     statusjs["status.js"]
     flowjs["flow.js"]
+    designcmd["design/command.js"]
   end
   subgraph L3["Checks and services"]
     direction LR
@@ -118,6 +124,7 @@ flowchart TB
     statusunison["status-unison.js"]
     engramagents["engram-agents.js"]
     engramlauncher["engram-launcher.js"]
+    designbuild["design/build.js, upstream.js, smoke.js"]
   end
   subgraph L4["Foundation"]
     direction LR
@@ -146,6 +153,10 @@ flowchart TB
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
+| `design/command.js` | Commands | `design build`. | `design/build` |
+| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, and replaces the previous build once the new one works. | `design/smoke`, `design/upstream` |
+| `design/upstream.js` | Services | The gentle-shell pin and patches; fetches the release and reads its files. | none |
+| `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
@@ -172,6 +183,7 @@ flowchart LR
     cfg[("config.json")]
     reg[("projects.json")]
     bak[("backups/ID/manifest.json")]
+    eng[("design/source.git, design/current")]
   end
   subgraph agents["Agent files"]
     rules["Rules file<br/>~/.claude/CLAUDE.md or --file"]
@@ -199,6 +211,8 @@ flowchart LR
   hub -- "publish pushes, pull fetches" --> github
   flow -- "merge, with gh" --> github
   doctorcheck --> engram(["engram binary, local"])
+  design([design build]) -- writes --> eng
+  design -- "clones the pinned tag" --> shell(["gentle-shell repository"])
   upgrade([upgrade]) --> releases(["GitHub releases API"])
   github(["GitHub repository"])
   doctorcheck --> http(["Engram HTTP /health"])
@@ -207,7 +221,8 @@ flowchart LR
 
 Solid arrows write, dotted arrows read. The hub and GitHub are only contacted by
 `flow`, `status git|unison`, `upgrade` and `doctor --remote`; GitHub is never
-queried by `status`, which shows the last known state.
+queried by `status`, which shows the last known state. `design build` clones
+gentle-shell from GitHub the first time it sees a pin.
 
 ## 4. Menu tree
 

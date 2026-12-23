@@ -23,7 +23,7 @@ test('every command in the help appears in the command map', async () => {
 });
 
 test('every src module is listed in the module table', () => {
-  const modules = fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'));
+  const modules = fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => f.replaceAll('\\', '/'));
   assert.ok(modules.length >= 20);
   for (const file of modules) {
     assert.ok(map.includes('| `' + file + '` |'), file + ' is missing from docs/architecture.md');
@@ -32,7 +32,7 @@ test('every src module is listed in the module table', () => {
 
 test('the module table lists no module that no longer exists', () => {
   const table = map.split('## 2. Layers and modules')[1].split('## 3.')[0];
-  const listed = [...table.matchAll(/^\| `([\w-]+\.js)` \|/gm)].map(m => m[1]);
+  const listed = [...table.matchAll(/^\| `([\w/-]+\.js)` \|/gm)].map(m => m[1]);
   assert.ok(listed.length >= 20);
   for (const file of listed) {
     assert.ok(fs.existsSync(path.join(root, 'src', file)), file + ' is in docs/architecture.md but not in src/');
