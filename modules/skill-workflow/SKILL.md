@@ -1,0 +1,56 @@
+---
+name: skill-workflow
+description: Deliver a task through the hub workflow (branch, commits, push, pull request, audit, merge).
+argument-hint: <task and scope>
+disable-model-invocation: true
+---
+<!-- fudou-ryouho-workflow:skill -->
+
+## Activation Contract
+
+Run only when the user invokes `/skill-workflow`. The task and its scope are `$ARGUMENTS`. With no
+scope, ask for it and stop. The invocation authorizes the steps it names and nothing else.
+
+## Hard Rules
+
+- The user owns the criteria and every final decision. You program and plan.
+- Git delivery goes through `fudou-ryouho-workflow flow`. Never compose a push, publish, pull or
+  merge command yourself. If the CLI refuses, report its message and stop; do not work around it.
+- Never publish to GitHub unless the invocation or a later message orders it.
+- Never merge unless ordered, and only the commit you audited.
+- Never delete a branch, force a push or rewrite published history.
+- Never probe or reuse ambient SSH agents or sockets.
+
+## Decision Gates
+
+| Situation | Action |
+|---|---|
+| Before working | Present the criteria summary. Wait for the user to accept or adjust it. |
+| Before opening a pull request | Show title and body. Wait. |
+| After the audit | Report it. Merge only if the invocation already set that condition and it holds. |
+| Commit split or branch name unclear from the criteria | Ask. Otherwise decide. |
+| Work depends on an unmerged branch | Read [stacked.md](stacked.md). |
+| Repository has no hub yet | Read [setup.md](setup.md). |
+| Ignored paths must travel | Read [unison.md](unison.md), only when Unison is ordered. |
+
+## Execution Steps
+
+1. Build the criteria from the conversation, the project and the goal's scope. No criteria file.
+2. Branch, then work in commits until the branch goal is met. Run the project's checks.
+3. `fudou-ryouho-workflow flow push` sends the branch to the hub.
+4. `fudou-ryouho-workflow flow publish` when the branch is closed or bounded and publishing is ordered.
+5. Pull request: write the accepted criteria in the body, so a later session audits against them.
+6. Audit: read [audit.md](audit.md).
+7. `fudou-ryouho-workflow flow merge <pr> --head <audited commit>`, only when ordered.
+8. `fudou-ryouho-workflow flow pull`, only when ordered.
+
+`--dry-run` shows what a step would run; `--path <checkout>` selects another checkout.
+
+## Output Contract
+
+Report what was done, the commit and where it is (PC, hub, GitHub), what failed or was not
+verified, and the next step that needs an order. On close, list what is pending. Never run it.
+
+## References
+
+[audit.md](audit.md), [stacked.md](stacked.md), [setup.md](setup.md), [unison.md](unison.md).

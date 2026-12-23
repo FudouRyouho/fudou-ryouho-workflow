@@ -196,6 +196,9 @@ usage, configuration or repository context. Diagnostics go to stdout.
 - [docs/overview.md](docs/overview.md): goal, principles, components, document map.
 - [docs/architecture.md](docs/architecture.md): maintainer map of commands, layers, state and menus, with a flow per responsibility.
 - `modules/sync-bare/rules.md`: the rules template, the source of truth for commands.
+- `modules/skill-workflow/`: the `/skill-workflow` skill. `install` and `sync` write it to
+  `~/.claude/skills/skill-workflow/` when the Claude target is configured; only you can invoke it.
+  `uninstall` removes its files, and a skill of that name that the CLI did not write is left alone.
 
 ## Credits
 

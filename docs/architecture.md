@@ -82,6 +82,7 @@ flowchart LR
 
 Imports flow down the layers. Same-layer imports are limited to these:
 `projects.js` uses `status.js` and `flow.js`, `uninstall.js` uses `sync.js` (module ids),
+`sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 and `engram-projects.js` uses `registry.js` and `engram-launcher.js`.
 
@@ -136,8 +137,9 @@ flowchart TB
 | `cli.js` | Entry | Parses argv, dispatches every command, prints help. | most modules |
 | `tui.js` | Entry | Interactive menu; builds argv and calls `run`. | `projects`, `config`, `backup`, `targets` |
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
-| `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `targets`, `version` |
-| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `markers`, `sync`, `targets`, `version` |
+| `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
+| `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `paths`, `render`, `targets` |
+| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | none |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |

@@ -7,6 +7,7 @@ import { MODULES_DIR } from './paths.js';
 import { cliVersion as readCliVersion } from './version.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
+import { skillPlan } from './skill.js';
 
 export const MODULE_IDS = ['sync-bare'];
 
@@ -24,7 +25,9 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
     return { file, exists, after, status: after === before ? 'unchanged' : exists ? 'updated' : 'created' };
   });
 
-  const changed = plan.filter((p) => p.status !== 'unchanged');
+  plan.push(...skillPlan({ targets: config.targets, values: config.values, home, platform }));
+
+  const changed = plan.filter((p) => ['created', 'updated'].includes(p.status));
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
     if (existing.length) {
