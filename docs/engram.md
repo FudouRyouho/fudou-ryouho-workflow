@@ -102,7 +102,9 @@ a preview:
 - an "Engram is remote only" section in the Claude and Codex instructions.
 
 Restart agents and terminals afterwards. The old local store is never deleted.
-`uninstall` removes the block, the rules and the section.
+`uninstall` removes what `--fix` added, recorded in `engram-guard.json` in the
+data directory; a block or rule you made yourself stays. `restore` returns only
+the edited files, not the block.
 
 To store a whole file in the hub memory without copying it into a message:
 
@@ -110,5 +112,5 @@ To store a whole file in the hub memory without copying it into a message:
 fudou-ryouho-workflow engram save <file> --title <title> [--topic <key>] [--type <type>]
 ```
 
-The project is the one of the current checkout. Files over 50000 characters are
-refused.
+The project is the one of the current checkout. Files over 50000 bytes and files
+that are not UTF-8 text are refused.

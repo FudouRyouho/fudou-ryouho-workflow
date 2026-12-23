@@ -127,3 +127,55 @@ test('engram save sends the file to the project of the checkout and requires con
   assert.equal(refused.code, 1);
   assert.match(refused.text, /did not confirm/);
 });
+
+test('uninstall removes only what --fix added', async (t) => {
+  const { home, settings, rules, user, cli } = fixture(t);
+  const blocker = path.join(home, 'engram-local-disabled.txt');
+  fs.writeFileSync(blocker, 'MY OWN NOTE');
+  user.value = blocker;
+  fs.writeFileSync(settings, JSON.stringify({ permissions: { deny: ['Bash(engram save:*)'] } }, null, 2).replace(/\n/g, '\r\n'));
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  assert.match(fs.readFileSync(settings, 'utf8'), /\r\n/);
+  await cli(['uninstall', '--file', rules]);
+  assert.equal(fs.readFileSync(blocker, 'utf8'), 'MY OWN NOTE');
+  assert.equal(user.value, blocker);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { permissions: { deny: ['Bash(engram save:*)'] } });
+  assert.equal(fs.existsSync(path.join(home, '.codex', 'AGENTS.md')), false);
+});
+
+test('uninstall removes the block even when the rules section is gone', async (t) => {
+  const { home, settings, rules, user, cli } = fixture(t);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  fs.writeFileSync(rules, '# Mine\n');
+  fs.rmSync(path.join(home, '.codex', 'AGENTS.md'));
+  assert.equal((await cli(['uninstall', '--file', rules])).code, 0);
+  assert.equal(user.value, undefined);
+  assert.equal(fs.existsSync(path.join(home, 'engram-local-disabled.txt')), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { model: 'x', env: { KEEP: '1' }, permissions: { deny: ['Read(.env)'] } });
+});
+
+test('--fix says what is still pending and how to undo it', async (t) => {
+  const { cli } = fixture(t, { platform: 'linux' });
+  const { text } = await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  assert.match(text, /guard: installed, still pending: .*export ENGRAM_DATA_DIR/);
+  assert.match(text, /undo it with "uninstall", not "restore"/);
+});
+
+test('engram save measures bytes and refuses binary or truncated content', async (t) => {
+  const { home } = fixture(t);
+  const file = path.join(home, 'doc.md');
+  const save = async (content, answer = { id: 1, project: 'demo' }) => {
+    fs.writeFileSync(file, content);
+    const logs = [];
+    let sent;
+    const code = await main(['engram', 'save', file, '--title', 't'], {
+      home, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' }, log: (s) => logs.push(s), interactive: false,
+      identity: () => 'demo', callRemote: async (...args) => { sent = args[2].content; return answer; },
+    });
+    return { code, sent, text: logs.join('\n') };
+  };
+  assert.match((await save('é'.repeat(25001))).text, /50002 bytes/);
+  assert.match((await save(Buffer.from([0xff, 0xfe, 0x00]))).text, /UTF-8 text/);
+  assert.equal((await save('\uFEFFhi')).sent, 'hi');
+  assert.match((await save('hi', { id: 1, project: 'demo', truncation: { truncated: true } })).text, /truncated/);
+});

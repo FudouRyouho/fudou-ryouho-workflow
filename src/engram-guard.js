@@ -56,22 +56,57 @@ function agentFiles({ home, env }) {
   };
 }
 
-// Settings with the block and the deny rules added (value) or removed (no value).
-function editSettings(before, value, blocker) {
-  const data = before === null ? {} : JSON.parse(before);
-  const list = data.permissions?.deny ?? [];
-  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(list)) throw new Error('unsupported');
-  const next = structuredClone(data);
-  if (value) {
-    if (next.env?.[VARIABLE] !== value) next.env = { ...next.env, [VARIABLE]: value };
-    const missing = DENY.filter((rule) => !list.includes(rule));
-    if (missing.length) next.permissions = { ...next.permissions, deny: [...list, ...missing] };
-  } else {
-    if (next.env?.[VARIABLE] === blocker) delete next.env[VARIABLE];
-    if (next.permissions?.deny) next.permissions.deny = list.filter((rule) => !DENY.includes(rule));
-  }
-  return JSON.stringify(next) === JSON.stringify(data) ? before : JSON.stringify(next, null, 2) + '\n';
+// Same line endings and indentation as the file had.
+function stringify(data, before) {
+  const indent = /^([ \t]+)"/m.exec(before ?? '')?.[1] ?? 2;
+  const text = JSON.stringify(data, null, indent) + '\n';
+  return before?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
 }
+
+function parseSettings(before) {
+  const data = before === null ? {} : JSON.parse(before);
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.permissions?.deny ?? [])) throw new Error('unsupported');
+  return data;
+}
+
+// Settings with the block and the missing deny rules added.
+function addToSettings(before, value) {
+  const data = parseSettings(before);
+  const list = data.permissions?.deny ?? [];
+  const missing = DENY.filter((rule) => !list.includes(rule));
+  if (data.env?.[VARIABLE] === value && !missing.length) return before;
+  const next = { ...data, env: { ...data.env, [VARIABLE]: value } };
+  if (missing.length) next.permissions = { ...data.permissions, deny: [...list, ...missing] };
+  return stringify(next, before);
+}
+
+// What an edit added to the settings, so uninstall can take out exactly that.
+function settingsRecord(before, after) {
+  const old = parseSettings(before);
+  const now = parseSettings(after);
+  return {
+    deny: (now.permissions?.deny ?? []).filter((rule) => !(old.permissions?.deny ?? []).includes(rule)),
+    env: old.env?.[VARIABLE] === now.env?.[VARIABLE] ? null : { value: now.env[VARIABLE], previous: old.env?.[VARIABLE] ?? null },
+    had: { env: !!old.env, permissions: !!old.permissions, deny: !!old.permissions?.deny },
+  };
+}
+
+function removeFromSettings(before, record) {
+  const data = parseSettings(before);
+  const next = structuredClone(data);
+  if (record.env && next.env?.[VARIABLE] === record.env.value) {
+    if (record.env.previous === null) delete next.env[VARIABLE];
+    else next.env[VARIABLE] = record.env.previous;
+  }
+  if (next.permissions?.deny) next.permissions.deny = next.permissions.deny.filter((rule) => !record.deny.includes(rule));
+  if (!record.had.deny && next.permissions?.deny?.length === 0) delete next.permissions.deny;
+  if (!record.had.permissions && next.permissions && !Object.keys(next.permissions).length) delete next.permissions;
+  if (!record.had.env && next.env && !Object.keys(next.env).length) delete next.env;
+  return JSON.stringify(next) === JSON.stringify(data) ? before : stringify(next, before);
+}
+
+const recordFile = (dir) => path.join(dir, 'engram-guard.json');
+const readRecord = (dir) => { try { return JSON.parse(fs.readFileSync(recordFile(dir), 'utf8')); } catch { return null; } };
 
 function localStore(home, blocker) {
   let written = 0;
@@ -108,7 +143,7 @@ export function inspectGuard(context) {
     } catch { unsafe.push(file); }
   };
   const { settings, rules } = agentFiles(context);
-  if (settings) plan('Claude deny rules', settings, (before) => editSettings(before, value));
+  if (settings) plan('Claude deny rules', settings, (before) => addToSettings(before, value));
   for (const { label, file } of rules) {
     plan(label, file, (before) => injectSection(before ?? '', SECTION_ID, SECTION));
   }
@@ -128,21 +163,35 @@ export function inspectGuard(context) {
 export function applyGuard(row, context) {
   const undo = [];
   const revert = () => { let ok = true; for (const step of undo.reverse()) { try { step(); } catch { ok = false; } } return ok; };
+  const previous = readRecord(context.dir);
+  // A second run keeps what the first one recorded.
+  const record = { created: [], ...previous };
   try {
     if (row.createBlocker) {
       fs.writeFileSync(row.value, BLOCKER_TEXT, { flag: 'wx' });
       undo.push(() => fs.rmSync(row.value));
+      record.blocker = row.value;
     }
     for (const { file, before, after } of row.changes) {
       if (readPlain(file) !== before) throw new Error('Configuration changed.');
       writeFileAtomic(file, after);
       undo.push(() => (before === null ? fs.rmSync(file) : writeFileAtomic(file, before)));
+      if (before === null) record.created = [...new Set([...record.created, file])];
+      if (path.basename(file) === 'settings.json') {
+        const added = settingsRecord(before, after);
+        record.settings = record.settings
+          ? { ...record.settings, deny: [...new Set([...record.settings.deny, ...added.deny])], env: record.settings.env ?? added.env }
+          : added;
+      }
     }
     if (row.setVariable) {
-      const previous = userVariable(context) ?? '';
+      const old = userVariable(context) ?? '';
       userVariable(context, row.value);
-      undo.push(() => userVariable(context, previous));
+      undo.push(() => userVariable(context, old));
+      record.variable ??= { value: row.value, previous: old };
     }
+    fs.mkdirSync(context.dir, { recursive: true });
+    writeFileAtomic(recordFile(context.dir), JSON.stringify(record, null, 2) + '\n');
   } catch (error) {
     revert();
     throw error;
@@ -150,28 +199,36 @@ export function applyGuard(row, context) {
   return revert;
 }
 
-/** Removes the guard. Only acts when the FRW rules section shows that FRW installed it. */
+/** Takes out the rules section and whatever the record says --fix added. Nothing else. */
 export function removeGuard(context) {
-  const { home, dir, config, dryRun } = context;
+  const { dir, config, dryRun } = context;
+  const record = readRecord(dir);
   const { settings, rules } = agentFiles(context);
   const changes = rules.map(({ file }) => ({ file, before: readPlain(file) })).filter((c) => c.before)
     .map((c) => ({ ...c, after: injectSection(c.before, SECTION_ID, '') })).filter((c) => c.after !== c.before);
-  if (!changes.length) return [];
-  const blocker = path.join(home, BLOCKER);
-  const before = settings ? readPlain(settings) : null;
+  if (!record && !changes.length) return [];
+  for (const c of changes) c.remove = !c.after.trim() && record?.created.includes(c.file);
+  const before = settings && record?.settings ? readPlain(settings) : null;
   if (before) {
-    const after = editSettings(before, undefined, blocker);
-    if (after !== before) changes.push({ file: settings, before, after });
+    const after = removeFromSettings(before, record.settings);
+    const remove = record.created.includes(settings) && !Object.keys(parseSettings(after)).length;
+    if (after !== before || remove) changes.push({ file: settings, before, after, remove });
   }
+  const variable = record?.variable && userVariable(context) === record.variable.value;
+  let blocker = false;
+  try { blocker = !!record?.blocker && fs.readFileSync(record.blocker, 'utf8') === BLOCKER_TEXT; } catch { /* already gone */ }
   const results = changes.map(({ file }) => ({ file, status: 'removed' }));
-  const variable = userVariable(context) === blocker;
   if (variable) results.push({ file: 'user variable ' + VARIABLE, status: 'removed' });
-  if (isFile(blocker)) results.push({ file: blocker, status: 'removed' });
+  if (blocker) results.push({ file: record.blocker, status: 'removed' });
   if (dryRun) return results;
-  createSnapshot({ dir, files: changes.map((c) => c.file), cliVersion: cliVersion() });
-  for (const { file, after } of changes) writeFileAtomic(file, after);
-  if (variable) userVariable(context, '');
-  fs.rmSync(blocker, { force: true });
+  if (changes.length) createSnapshot({ dir, files: changes.map((c) => c.file), cliVersion: cliVersion() });
+  for (const { file, after, remove } of changes) {
+    if (remove) fs.rmSync(file);
+    else writeFileAtomic(file, after);
+  }
+  if (variable) userVariable(context, record.variable.previous);
+  if (blocker) fs.rmSync(record.blocker, { force: true });
+  fs.rmSync(recordFile(dir), { force: true });
   pruneSnapshots(dir, resolveKeep(config ?? {}));
   return results;
 }

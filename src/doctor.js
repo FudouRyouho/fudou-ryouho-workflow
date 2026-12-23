@@ -75,7 +75,9 @@ async function repair(rows, inspect, config, io) {
     for (const row of selected) {
       if (row.changes) {
         if (checked.some(r => r.name === row.name && r.changes)) throw new Error('Verification failed.');
-        log(row.name + ': installed. Restart agents and terminals so they pick it up.');
+        const left = checked.find(r => r.name === row.name);
+        log(row.name + (left.status === 'ok' ? ': installed. Restart agents and terminals so they pick it up.' : ': installed, still pending: ' + left.detail));
+        log('To remove it, undo it with "uninstall", not "restore": restore only returns the edited files.');
         continue;
       }
       if (!checked.some(r => r.name === row.name && r.status === 'ok')) throw new Error('Verification failed.');
