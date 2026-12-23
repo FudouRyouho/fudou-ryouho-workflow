@@ -41,7 +41,7 @@ Notes:
   checks that every action meant for the agent delivers one message. It does
   not open a browser.
 - Only the first build of a pin needs the network. `uninstall --purge` deletes
-  the clone and the build.
+  the clone, the build and what an interrupted build left.
 
 ## Install
 
@@ -99,10 +99,12 @@ sequenceDiagram
 reads it from a temporary clone and lists the design files that changed (engine,
 canvas, the two skills and the Pi adapter whose parameters the MCP tools
 restate), whether it would still build, and the patches that no longer match.
-Changes anywhere else in gentle-shell are not reported. It never moves the pin.
+Changes anywhere else in gentle-shell are not reported. It never moves the
+pin or changes what is installed, but it downloads the pinned release when
+`design/source.git` does not have it.
 
 To move it, change the tag and the commit it points to (`git rev-parse <tag>^{commit}`),
-then run the suite with the real release. It also checks that the tool
+then run the suite with the real release, as CI does on Ubuntu with Node 24. It also checks that the tool
 parameters still match and that no text for Pi is left:
 
 ```sh

@@ -39,9 +39,17 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
   return plan.map(({ file, status }) => ({ file, status }));
 }
 
+// "design build" works in folders with six random characters at the end; one
+// that was interrupted leaves them behind.
+function unfinishedBuilds(dir) {
+  const root = path.join(dir, 'design');
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root).filter((name) => /^(build|fetch)-[A-Za-z0-9]{6}$/.test(name)).map((name) => 'design/' + name);
+}
+
 /** Delete only what this CLI creates in the data directory, then the directory itself if it is empty. */
 export function purgeDataDir({ dir, dryRun }) {
-  const owned = ['config.json', 'backups', 'design/source.git', 'design/current', 'design/current.previous'].map((name) => path.join(dir, name)).filter((p) => fs.existsSync(p));
+  const owned = ['config.json', 'backups', 'design/source.git', 'design/current', 'design/current.previous', ...unfinishedBuilds(dir)].map((name) => path.join(dir, name)).filter((p) => fs.existsSync(p));
   const hadBackups = owned.some((p) => path.basename(p) === 'backups');
   if (!dryRun) {
     for (const p of owned) fs.rmSync(p, { recursive: true, force: true });

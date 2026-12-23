@@ -147,6 +147,24 @@ check('uninstall --purge keeps files it does not know next to the design engine'
   assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')), ['mine.html']);
 });
 
+check('uninstall --purge deletes what an interrupted build left, and only that', {}, async (s) => {
+  assert.equal(await s.run(['design', 'build']), 0, s.text());
+  const make = (name) => {
+    const dir = path.join(s.data, 'design', name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'file'), 'x');
+    return dir;
+  };
+  const ours = [make('build-aB3xYz'), make('fetch-Qw9rTy')];
+  const theirs = ['build-notes', 'my-build-aB3xYz'];
+  theirs.forEach(make);
+  const purge = ['uninstall', '--file', path.join(s.root, 'rules.md'), '--purge'];
+  assert.equal(await s.run([...purge, '--dry-run']), 0, s.text());
+  for (const dir of ours) assert.ok(s.text().includes('would delete: ' + dir) && fs.existsSync(dir), dir);
+  assert.equal(await s.run(purge), 0, s.text());
+  assert.deepEqual(fs.readdirSync(path.join(s.data, 'design')).sort(), theirs);
+});
+
 test('the pin names a tag and a full commit', () => {
   assert.match(PIN.tag, /^v\d+\.\d+\.\d+$/);
   assert.match(PIN.commit, /^[0-9a-f]{40}$/);
