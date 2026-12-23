@@ -14,7 +14,7 @@ import { cliVersion as readCliVersion } from './version.js';
  * before the first write; changed files are snapshotted first so `restore` can undo it.
  * Target files are never deleted, even when they end up empty; the files of the installed skill are.
  */
-export function uninstallAll({ targets, config, dir, home, env, dryRun, now = new Date(), cliVersion }) {
+export function uninstallAll({ targets, config, dir, home, env, dryRun, now = new Date(), cliVersion, also = [] }) {
   const keep = resolveKeep(config ?? {});
   const plan = targets.map((target) => {
     const file = resolveTarget(target, { home, env });
@@ -28,8 +28,10 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
   if (wantsSkill(targets, { home, env })) plan.push(...skillRemovalPlan({ home, env }));
 
   const changed = plan.filter((p) => p.status === 'removed');
-  if (!dryRun && changed.length) {
-    createSnapshot({ dir, files: [...new Set(changed.map((p) => p.file))], cliVersion: cliVersion ?? readCliVersion(), now });
+  // `also`: files the caller changes after this, kept in the same snapshot so one restore returns all.
+  const files = [...new Set([...changed.map((p) => p.file), ...also])];
+  if (!dryRun && files.length) {
+    createSnapshot({ dir, files, cliVersion: cliVersion ?? readCliVersion(), now });
     for (const p of changed) {
       if (p.remove) fs.rmSync(p.file);
       else writeFileAtomic(p.file, p.after);

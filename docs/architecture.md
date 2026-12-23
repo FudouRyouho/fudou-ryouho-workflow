@@ -91,7 +91,7 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
-`engram-guard.js` uses `markers.js` and `backup.js`,
+`engram-guard.js` uses `markers.js`,
 and the `design/` modules only use each other, `version.js`, the config, path,
 target and backup modules for `design install`, and `release.js` for `design check`.
 
@@ -179,7 +179,7 @@ flowchart TB
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
-| `engram-guard.js` | Services | Checks, installs and removes the block on the local engram CLI, its deny rules and agent rules. | `atomic-write`, `backup`, `markers`, `version` |
+| `engram-guard.js` | Services | Checks, installs and removes the block on the local engram CLI, its deny rules and agent rules. | `atomic-write`, `markers` |
 | `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `atomic-write`, `status-common` |
 | `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config`, `ssh-options` |

@@ -1,7 +1,7 @@
 import { projectCommand } from './projects.js';
 import { doctor } from './doctor.js';
 import { engramCommand } from './engram-save.js';
-import { removeGuard } from './engram-guard.js';
+import { guardFiles, removeGuard } from './engram-guard.js';
 import { runStatus } from './status.js';
 import { runFlow } from './flow.js';
 import fs from 'node:fs';
@@ -162,8 +162,8 @@ export async function main(argv, io = {}) {
       const guard = !opts.targets.length || opts.purge;
       const block = { config, dir, home, env, platform, run: io.run };
       // Whatever would stop the removal of the block stops it before the first write.
-      if (guard) removeGuard({ ...block, dryRun: true });
-      report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
+      const also = guard ? guardFiles(block) : [];
+      report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version, also }), opts.dryRun);
       if (guard) report(log, removeGuard({ ...block, dryRun: opts.dryRun }), opts.dryRun);
       if (opts.purge) {
         const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });

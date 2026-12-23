@@ -273,3 +273,22 @@ test('uninstall names a file it cannot safely edit and keeps the block', async (
   assert.ok(fs.existsSync(path.join(home, 'engram-guard.json')));
   assert.equal(fs.readFileSync(target, 'utf8'), synced);
 });
+
+test('uninstall takes one snapshot, and restore returns every file it changed', async (t) => {
+  const { home, settings, rules, cli } = fixture(t);
+  withTarget(home, rules);
+  const config = path.join(home, 'config.json');
+  const data = JSON.parse(fs.readFileSync(config, 'utf8'));
+  fs.writeFileSync(config, JSON.stringify({ ...data, backupKeep: 1 }));
+  assert.equal((await cli(['sync'])).code, 0);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const files = [rules, settings, path.join(home, '.codex', 'AGENTS.md'),
+    path.join(home, 'engram-local-disabled.txt'), path.join(home, 'engram-guard.json')];
+  const before = files.map((file) => fs.readFileSync(file, 'utf8'));
+
+  assert.equal((await cli(['uninstall'])).code, 0);
+  assert.equal(fs.readdirSync(path.join(home, 'backups')).length, 1);
+  assert.equal((await cli(['restore', '--latest'])).code, 0);
+
+  assert.deepEqual(files.map((file) => fs.readFileSync(file, 'utf8')), before);
+});

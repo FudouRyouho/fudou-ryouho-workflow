@@ -104,8 +104,9 @@ a preview:
 Restart agents and terminals afterwards. The old local store is never deleted.
 `uninstall` without `--target` or `--file` (or with `--purge`) removes what
 `--fix` added, recorded in `engram-guard.json` in the
-data directory; a block or rule you made yourself stays. `restore` returns only
-the edited files, not the block.
+data directory; a block or rule you made yourself stays. `restore` does not undo
+`--fix`. After an `uninstall`, `restore --latest` returns the edited and deleted
+files, but not the Windows user variable; run `doctor engram --fix` again for it.
 
 To store a whole file in the hub memory without copying it into a message:
 
