@@ -75,3 +75,13 @@ test('build, install, check and uninstall from the menu', async (t) => {
   assert.match(nothing.text, /Nothing to remove/);
   assert.equal(nothing.confirms.length, 0);
 });
+
+test('the purge question of Uninstall names everything it deletes', async (t) => {
+  const s = setup(t);
+  const rules = path.join(s.root, 'rules.md');
+  assert.equal(await s.run(['install', '--file', rules, '--host', 'u@h', '--gh-user', 'g', '--unison-remote', '/x/unison', '--hub-home', '/home/h']), 0, s.text());
+  assert.equal(await s.run(['design', 'build']), 0, s.text());
+  const { confirms } = await s.menu(['uninstall', true, true, 'exit']);
+  assert.match(confirms[1].message, /config.*backups.*design engine.*cannot be undone/i);
+  assert.equal(fs.existsSync(s.data), false);
+});

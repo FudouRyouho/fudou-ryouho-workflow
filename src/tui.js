@@ -130,7 +130,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
     asked('Uninstall preview', preview);
     if (preview.code !== 0) return;
     if (!(await ui.confirm({ message: 'Remove the rules block from these files? (a backup is taken first)', initialValue: false }))) return;
-    const purge = await ui.confirm({ message: 'Also delete the saved config and all backups? This cannot be undone.', initialValue: false });
+    const purge = await ui.confirm({ message: 'Also delete the saved config, all backups and the design engine? This cannot be undone.', initialValue: false });
     if (purge === null) return;
     await exec('Uninstall', purge ? ['uninstall', '--purge'] : ['uninstall']);
   };
