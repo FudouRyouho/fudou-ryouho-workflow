@@ -175,3 +175,25 @@ test('uninstall keeps a linked skill directory the user made', async () => {
     assert.ok(fs.lstatSync(dir).isSymbolicLink());
   } finally { s.rm(); }
 });
+
+test('claude gets the short block only where the skill is installed', async () => {
+  const s = sandbox();
+  try {
+    const claude = path.join(s.root, '.claude', 'CLAUDE.md');
+    const other = path.join(s.root, 'AGENTS.md');
+    assert.equal(await s.run(['install', '--target', 'claude', '--file', other, ...vals]), 0);
+    const short = fs.readFileSync(claude, 'utf8');
+    assert.match(short, /\/skill-workflow <task and scope>/);
+    assert.doesNotMatch(short, /u@h|push remoto/);
+    assert.match(fs.readFileSync(other, 'utf8'), /push remoto/);
+  } finally { s.rm(); }
+
+  const t = sandbox();
+  try {
+    const own = path.join(t.root, '.claude', 'skills', 'skill-workflow', 'SKILL.md');
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.writeFileSync(own, 'my own skill');
+    assert.equal(await t.run(['install', '--target', 'claude', ...vals]), 0);
+    assert.match(fs.readFileSync(path.join(t.root, '.claude', 'CLAUDE.md'), 'utf8'), /push remoto/);
+  } finally { t.rm(); }
+});

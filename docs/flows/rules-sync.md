@@ -92,3 +92,6 @@ when a configured target is the Claude `CLAUDE.md` (`skill.js`). It renders the
 same placeholders and snapshots the files it replaces. `uninstall` removes only
 the skill files and keeps anything else in that directory. A `skill-workflow`
 without the CLI marker is reported as skipped and never touched.
+
+With the skill installed, the Claude target gets `modules/sync-bare/rules-claude.md`
+instead of the full rules. The trigger phrases live on only in the other targets.
