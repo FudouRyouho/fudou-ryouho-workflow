@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.6.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.7.0
 ```
 
 ## Versioning
@@ -31,7 +31,7 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 ## Verified
 
-- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (21 files, 16.9 kB).
+- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (v0.7.0: 55 files, 62.5 kB).
 - Installing the packed tarball into a temporary prefix creates the `fudou-ryouho-workflow` command, and `install` works from it.
 
 - Installing from the `github:` specifier, both into a temporary prefix and globally (v0.2.0). Installing the printed command over v0.1.0 leaves v0.2.0.
@@ -45,6 +45,18 @@ A release is outward-facing: it is created only on the owner's explicit order.
 ## Not verified
 
 - The update path end to end (`upgrade` reporting a release newer than the installed one and the printed command working): v0.1.0 has no `upgrade`, so it can only be shown with a release after v0.2.0. The tests cover it with a simulated answer.
+
+## v0.7.0: delivery and design
+
+- `flow push`, `publish`, `pull` and `merge` move a branch between the PC, the hub and GitHub; the project menu offers the first three.
+- `sync` installs the `/skill-workflow` skill for the Claude target, and `uninstall` removes it.
+- **Breaking, while on 0.x:** where that skill is installed, the block in `CLAUDE.md` only forbids unordered publishing and proposes the skill. The trigger phrases (`push local`, `pull remoto` and the rest) are no longer in it. Other targets keep the full rules.
+- `design build`, `check`, `install`, `uninstall` and `mcp`: the design engine of a pinned gentle-shell release, served to Claude Code. `design build` needs Node 22.13 or later.
+- **Breaking, while on 0.x:** a command refuses the options it does not use and writes nothing. `install --dry-run` and `upgrade --sync --dry-run` used to ignore the option and write.
+- `design install` and `design uninstall` write nothing when a file changed after it was read.
+- The MCP SDK and `zod` raise the installed packages from 8 to 103 (26 MB). Only `design mcp` loads them.
+
+After updating, run `sync` to install the skill and shorten the block, and `design build` then `design install` to use the canvas.
 
 ## v0.6.0: one JSON contract
 
