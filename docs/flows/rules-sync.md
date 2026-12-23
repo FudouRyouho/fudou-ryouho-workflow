@@ -84,3 +84,11 @@ flowchart TD
 ```
 
 `upgrade` never installs a release; it prints the `npm install -g` command.
+
+## The skill
+
+`sync` also writes `modules/skill-workflow/` to `~/.claude/skills/skill-workflow/`
+when a configured target is the Claude `CLAUDE.md` (`skill.js`). It renders the
+same placeholders and snapshots the files it replaces. `uninstall` removes only
+the skill files and keeps anything else in that directory. A `skill-workflow`
+without the CLI marker is reported as skipped and never touched.

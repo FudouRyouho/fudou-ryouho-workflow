@@ -5,12 +5,13 @@ import { resolveTarget } from './targets.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { MODULE_IDS } from './sync.js';
+import { pruneSkillDirectory, skillRemovalPlan, wantsSkill } from './skill.js';
 import { cliVersion as readCliVersion } from './version.js';
 
 /**
  * Remove the managed block from every target. Everything is planned (and malformed markers refused)
  * before the first write; changed files are snapshotted first so `restore` can undo it.
- * Files are never deleted, even when they end up empty.
+ * Target files are never deleted, even when they end up empty; the files of the installed skill are.
  */
 export function uninstallAll({ targets, config, dir, home, dryRun, now = new Date(), cliVersion }) {
   const keep = resolveKeep(config ?? {});
@@ -23,10 +24,16 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
     return { file, after, status: after === before ? 'unchanged' : 'removed' };
   });
 
+  if (wantsSkill(targets, home)) plan.push(...skillRemovalPlan({ home }));
+
   const changed = plan.filter((p) => p.status === 'removed');
   if (!dryRun && changed.length) {
     createSnapshot({ dir, files: [...new Set(changed.map((p) => p.file))], cliVersion: cliVersion ?? readCliVersion(), now });
-    for (const p of changed) writeFileAtomic(p.file, p.after);
+    for (const p of changed) {
+      if (p.remove) fs.rmSync(p.file);
+      else writeFileAtomic(p.file, p.after);
+    }
+    if (changed.some((p) => p.remove)) pruneSkillDirectory(home);
     pruneSnapshots(dir, keep);
   }
   return plan.map(({ file, status }) => ({ file, status }));

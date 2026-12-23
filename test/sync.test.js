@@ -100,3 +100,78 @@ test('install rejects hub paths that are not POSIX-absolute (Git Bash path mangl
     assert.ok(!fs.existsSync(path.join(s.env.FUDOU_RYOUHO_WORKFLOW_HOME, 'config.json')));
   } finally { s.rm(); }
 });
+
+const skillFiles = ['SKILL.md', 'audit.md', 'setup.md', 'stacked.md', 'unison.md'];
+
+test('sync installs the skill for the claude target only, and uninstall removes it', async () => {
+  const s = sandbox();
+  try {
+    const dir = path.join(s.root, '.claude', 'skills', 'skill-workflow');
+    assert.equal(await s.run(['install', '--file', path.join(s.root, 'RULES.md'), ...vals]), 0);
+    assert.equal(fs.existsSync(dir), false);
+
+    assert.equal(await s.run(['target', 'add', 'claude']), 0);
+    assert.equal(await s.run(['sync', '--dry-run']), 0);
+    assert.equal(fs.existsSync(dir), false);
+    assert.equal(await s.run(['sync']), 0);
+    assert.deepEqual(fs.readdirSync(dir).sort(), skillFiles);
+    const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+    assert.match(skill, /^---\nname: skill-workflow\n/);
+    assert.match(skill, /disable-model-invocation: true/);
+    const all = skillFiles.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+    assert.doesNotMatch(all, /\{\{/);
+    assert.match(all, /u@h/);
+    for (const link of skill.matchAll(/\]\(([\w-]+\.md)\)/g)) assert.ok(skillFiles.includes(link[1]), link[1]);
+
+    const before = s.out.length;
+    assert.equal(await s.run(['sync']), 0);
+    assert.ok(s.out.slice(before).every(line => !/^(created|updated)/.test(line)), s.out.slice(before).join());
+
+    fs.writeFileSync(path.join(dir, 'notes.md'), 'mine');
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.deepEqual(fs.readdirSync(dir), ['notes.md']);
+  } finally { s.rm(); }
+});
+
+test('a skill-workflow the CLI did not write is left alone', async () => {
+  const s = sandbox();
+  try {
+    const file = path.join(s.root, '.claude', 'skills', 'skill-workflow', 'SKILL.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'my own skill');
+    assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0);
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'my own skill');
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['SKILL.md']);
+    assert.ok(s.out.some(line => /^skipped: .*skill-workflow/.test(line)), s.out.join('\n'));
+  } finally { s.rm(); }
+});
+
+test('files of the same name without our SKILL.md are left alone, and uninstall says so', async () => {
+  const s = sandbox();
+  try {
+    const file = path.join(s.root, '.claude', 'skills', 'skill-workflow', 'audit.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'my checklist');
+    assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0);
+    const before = s.out.length;
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'my checklist');
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['audit.md']);
+    assert.ok(s.out.slice(before).some(line => /^skipped: .*skill-workflow/.test(line)), s.out.join('\n'));
+  } finally { s.rm(); }
+});
+
+test('uninstall keeps a linked skill directory the user made', async () => {
+  const s = sandbox();
+  try {
+    const dir = path.join(s.root, '.claude', 'skills', 'skill-workflow');
+    const elsewhere = path.join(s.root, 'elsewhere');
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    fs.mkdirSync(elsewhere);
+    fs.symlinkSync(elsewhere, dir, 'junction');
+    assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0);
+    assert.equal(await s.run(['uninstall']), 0);
+    assert.ok(fs.lstatSync(dir).isSymbolicLink());
+  } finally { s.rm(); }
+});
