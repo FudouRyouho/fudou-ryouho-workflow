@@ -1,0 +1,31 @@
+# Flow: delivery
+
+Command: `flow` (push, publish). Modules: `flow.js`, `status-common.js`.
+Back to the [architecture map](../architecture.md).
+
+The responsibility: run the deterministic git and ssh steps that move a branch,
+so that nobody composes those lines by hand.
+
+| Command | Effect |
+|---|---|
+| `flow push` | Pushes the current branch to the hub. |
+| `flow publish` | `flow push`, then from the hub to GitHub. |
+
+```mermaid
+flowchart TD
+  cmd(["flow push or publish"]) --> pre{"Preflight<br/>named branch, origin is the configured hub,<br/>push URL equals fetch URL"}
+  pre -- refused --> stop1["exit 1, nothing sent"]
+  pre -- ok --> push["git push origin branch"]
+  push -- rejected --> stop2["exit 1, GitHub not attempted"]
+  push -- publish --> hub["on the hub: git push github branch<br/>then compare both tips with the local commit"]
+  push -- "push only" --> done["exit 0"]
+  hub -- failed --> partial["exit 2, the hub keeps the branch"]
+  hub -- same commit --> done
+```
+
+- Never forces and never deletes a branch.
+- Uncommitted changes are listed and do not block: only commits travel.
+- `--dry-run` prints the commands and runs none. `--path` selects a checkout.
+- `--json` uses the [envelope](../json.md).
+- Both transports use the isolated ssh options: no agent, no shared connection.
+- The command does not decide whether publishing is authorized.

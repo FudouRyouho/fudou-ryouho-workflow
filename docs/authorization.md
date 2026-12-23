@@ -9,6 +9,9 @@ Each operation runs only on its exact trigger phrase. The phrase is the explicit
 
 The agent never infers a trigger from context. "It looks like you want to push" is not a trigger.
 
+`flow push` and `flow publish` run these steps from the CLI. They do not
+authorize anything: an agent still needs the matching order before running them.
+
 ## Why
 
 Remote operations are hard to undo and outward-facing. Permission to develop locally is not permission to touch the hub or GitHub. A fixed phrase is cheap for the owner to type and impossible to confuse with conversation.
