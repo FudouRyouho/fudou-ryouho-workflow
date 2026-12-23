@@ -56,12 +56,22 @@ export function downloadRelease({ url, tag, into }) {
   return openRepo(into, commit);
 }
 
+/**
+ * A new folder for unfinished work, always inside `work`: whatever an
+ * interrupted build leaves is there, and "uninstall --purge" deletes it by name.
+ */
+export function workFolder(root) {
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work, { recursive: true });
+  return fs.mkdtempSync(path.join(work, 'build-'));
+}
+
 /** The pinned release as a bare clone in `root`, fetched only when it is not there yet. */
 export function fetchSource({ root, pin, log }) {
   const repo = path.join(root, 'source.git');
   if (tagCommit(repo, pin.tag) !== pin.commit) {
     log(`Fetching ${pin.tag} from ${pin.url}`);
-    const incoming = fs.mkdtempSync(path.join(root, 'fetch-'));
+    const incoming = workFolder(root);
     try {
       const commit = clone({ url: pin.url, tag: pin.tag, into: incoming });
       if (commit !== pin.commit) {

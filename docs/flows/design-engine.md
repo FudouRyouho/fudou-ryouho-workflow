@@ -40,8 +40,10 @@ Notes:
 - The smoke test runs both tools, loads the canvas page and its assets, and
   checks that every action meant for the agent delivers one message. It does
   not open a browser.
-- Only the first build of a pin needs the network. `uninstall --purge` deletes
-  the clone, the build and what an interrupted build left.
+- Only the first build of a pin needs the network. Unfinished work stays
+  inside `design/work/`, so everything in that folder belongs to this CLI.
+- `uninstall --purge` deletes `source.git`, `current`, `current.previous` and
+  `work` from the `design` folder, by name. Anything else there stays.
 
 ## Install
 
