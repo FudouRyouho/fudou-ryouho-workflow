@@ -1,6 +1,6 @@
 # JSON output
 
-`--json` is accepted by `project` (every subcommand), `flow`, `status`, `doctor`, `upgrade` and `config show`. The command prints one line of JSON and nothing else.
+`--json` is accepted by `project` (every subcommand), `flow`, `status`, `doctor`, `upgrade`, `config show` and `design check`. The command prints one line of JSON and nothing else.
 
 ## Envelope
 
@@ -28,9 +28,12 @@
 | `doctor` | `{ configured: false, mode, setup }` when Engram is off or unset |
 | `doctor engram` | `{ configured: true, tools, agents, projects, remote }` |
 | `upgrade` | `{ cli, unison }` |
+| `design check` | `{ pin, latest, newer }`; when `newer` is true, also `{ commit, patches, changes, problems, broken? }` |
 
 In `doctor engram`, `projects` is `null` unless `--projects` or `--project` is given, and `remote` is `null` unless `--remote` is given. `agents` and `projects` rows carry only `name`, `status` and `detail`; the files behind them are never included.
 
-`doctor --fix` and `upgrade --sync` refuse `--json`: they ask questions or write files. Only `config show` has a machine form; for `config get`, `set` and `path`, `--json` is an ordinary argument.
+In `design check`, `changes` rows are `{ file, change }` with `added`, `removed` or `changed`; `problems` rows are `{ id, file, problem }`, one per patch that no longer matches out of `patches`; `broken` says why the release would not build.
+
+`doctor --fix`, `upgrade --sync` and the other `design` commands refuse `--json`: they ask questions or write files. Only `config show` has a machine form; for `config get`, `set` and `path`, `--json` is an ordinary argument.
 
 Without `--json`, `config show` keeps printing the stored file, indented, as a human view. That output is not part of this contract.

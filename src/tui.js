@@ -135,6 +135,26 @@ export async function runMenu({ ui, run, dir, home, env }) {
     await exec('Uninstall', purge ? ['uninstall', '--purge'] : ['uninstall']);
   };
 
+  const design = async () => {
+    const action = await ui.select({ message: 'Design', options: [
+      { value: 'build', label: 'Build the engine', hint: 'downloads the pinned gentle-shell release' },
+      { value: 'install', label: 'Install in Claude Code', hint: 'needs the engine; shows a preview first' },
+      { value: 'check', label: 'Check for a newer release', hint: 'changes nothing that is installed' },
+      { value: 'uninstall', label: 'Uninstall from Claude Code', hint: 'keeps the engine' },
+    ] });
+    if (!action) return undefined;
+    if (action === 'check') return exec('Design', ['design', 'check']);
+    if (action === 'build') {
+      const message = 'Download the pinned gentle-shell release and build its design engine? It can take a while, and installs nothing in Claude Code.';
+      return await ui.confirm({ message, initialValue: false }) ? exec('Design', ['design', 'build']) : undefined;
+    }
+    const preview = await run(['design', action, '--dry-run']);
+    asked('Design preview', preview);
+    if (preview.code !== 0 || !/^would be /m.test(preview.text)) return undefined;
+    const message = action === 'install' ? 'Write these files? (a backup of the ones that change is taken first)' : 'Remove these from Claude Code? (a backup is taken first)';
+    return await ui.confirm({ message, initialValue: false }) ? exec('Design', ['design', action]) : undefined;
+  };
+
   const back = { value: 'back', label: 'Back' };
 
   const statusMenu = async (project) => {
@@ -299,7 +319,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       asked('Engram', await run(args,ui));
     }
   };
-  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, uninstall };
+  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, design, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
@@ -310,6 +330,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       { value: 'backups', label: 'Backups and restore' },
       { value: 'config', label: 'Configuration' },
       { value: 'projects', label: 'Projects' },
+      { value: 'design', label: 'Design' },
       { value: 'uninstall', label: 'Uninstall' },
       { value: 'exit', label: 'Exit' },
     ] });

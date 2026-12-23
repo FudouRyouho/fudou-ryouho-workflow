@@ -46,14 +46,14 @@ Usage:
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync | --json]  check only: new release, local Unison; --sync then syncs
   fudou-ryouho-workflow design build  Fetch the pinned gentle-shell release and build its design engine
-  fudou-ryouho-workflow design check  Say what the latest gentle-shell release changes in the design; never moves the pin or what is installed
+  fudou-ryouho-workflow design check [--json]  Say what the latest gentle-shell release changes in the design; never moves the pin or what is installed
   fudou-ryouho-workflow design install|uninstall [--dry-run]  Add or remove the design skills and server in Claude Code
   fudou-ryouho-workflow design mcp  Serve the design tools and canvas to an agent over stdio (started by the agent)
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
 // Commands that answer with the JSON envelope when given --json.
-const JSON_COMMANDS = ['project', 'status', 'flow', 'doctor', 'upgrade', 'config'];
+const JSON_COMMANDS = ['project', 'status', 'flow', 'doctor', 'upgrade', 'config', 'design'];
 
 const FLAG_TO_KEY = { '--host': 'host', '--gh-user': 'ghUser', '--unison-remote': 'unisonRemote', '--hub-home': 'hubHome' };
 const OPTIONS = ['--dry-run', '--sync', '--latest', '--purge', '--target', '--file', ...Object.keys(FLAG_TO_KEY)];

@@ -55,6 +55,13 @@ export async function checkDesign({ dir, log, fetchLatest, pin = PIN, patches = 
   } finally { fs.rmSync(temporary, { recursive: true, force: true, maxRetries: 5 }); }
 }
 
+/** What `--json` answers: the same facts, without the text of the patches. */
+export function checkData(result, { pin = PIN }) {
+  const data = { pin: pin.tag, ...result };
+  if (result.newer) data.problems = result.problems.map(({ patch, problem }) => ({ id: patch.id, file: patch.file, problem }));
+  return data;
+}
+
 export function printCheck(result, { log, pin = PIN }) {
   if (!result.newer) return log(`design: ${pin.tag} is the latest gentle-shell release.`);
   log(`design: built from ${pin.tag}, latest is ${result.latest} (${result.commit})`);

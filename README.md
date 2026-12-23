@@ -40,7 +40,7 @@ Run the command with no arguments in a terminal:
 fudou-ryouho-workflow
 ```
 
-It offers Install / reconfigure, Sync (preview or apply), Check for updates, Backups and restore, Configuration, Uninstall and Exit. The menu only asks questions and then runs the same commands listed below, so it behaves exactly like the command line. Destructive steps (restore, uninstall, purge) show a preview and ask for confirmation, with "No" as the default. Esc or Ctrl+C goes back.
+It offers Install / reconfigure, Sync (preview or apply), Check for updates, Backups and restore, Doctor, Configuration, Projects, Design, Uninstall and Exit. The menu only asks questions and then runs the same commands listed below, so it behaves exactly like the command line. Destructive steps (restore, uninstall, purge, and the design ones that write) show a preview and ask for confirmation, with "No" as the default. Esc or Ctrl+C goes back.
 
 The menu needs a real terminal. Where there is none (a pipe, a script, some Git Bash windows) the command prints the help text instead, as it always did; use the commands or another terminal.
 
@@ -70,7 +70,7 @@ fudou-ryouho-workflow upgrade
 | `target list\|add\|remove claude\|--file <path>` | Manages where the block is written. `--file` paths are stored absolute. Removing a target leaves the block already written there in place. |
 | `uninstall [--dry-run] [--purge] [--target claude\|--file <path>]...` | Removes only the rules block from the targets (the configured ones, or just the ones you name; no config needed then). Everything else in the files is left as it was, and the target files are never deleted. With the Claude target it also removes the files of the installed skill. Changed files are snapshotted first, so `restore --latest` undoes it. If any target has malformed markers nothing is written. `--purge` also deletes `config.json`, `backups/` and the design engine from the data directory (nothing else, and the directory only if it ends up empty); the backups are gone with it. |
 | `design build` | Fetches a pinned [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) release and builds its design engine in the data directory. Needs Node 22.13+. See [design engine](docs/flows/design-engine.md). |
-| `design check` | Says what the latest gentle-shell release changes in the design module, and which text patches would stop matching. Never moves the pin or changes what is installed; it may download the pinned release to the data directory. See [design engine](docs/flows/design-engine.md#moving-the-pin). |
+| `design check [--json]` | Says what the latest gentle-shell release changes in the design module, and which text patches would stop matching. Never moves the pin or changes what is installed; it may download the pinned release to the data directory. See [design engine](docs/flows/design-engine.md#moving-the-pin). |
 | `design install\|uninstall [--dry-run]` | Adds or removes the design skills and the `design` MCP server in Claude Code. Needs `design build` first. See [design engine](docs/flows/design-engine.md#install). |
 | `design mcp` | Serves the design tools, the canvas and its inbox to an agent over stdio. The agent starts it. See [design engine](docs/flows/design-engine.md#serve). |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
