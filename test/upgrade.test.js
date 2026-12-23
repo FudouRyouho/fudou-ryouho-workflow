@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
-import { compareVersions, checkCli, checkUnison } from '../src/upgrade.js';
+import { checkCli, checkUnison } from '../src/upgrade.js';
+import { compareVersions } from '../src/release.js';
 
 const vals = ['--host', 'u@h', '--gh-user', 'gh', '--unison-remote', '/opt/unison-2.54.0/unison', '--hub-home', '/home/hubuser'];
 

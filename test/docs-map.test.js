@@ -39,6 +39,21 @@ test('the module table lists no module that no longer exists', () => {
   }
 });
 
+test('imports never go up a layer', () => {
+  const LAYERS = ['Entry', 'Commands', 'Services', 'Foundation'];
+  const layer = new Map([...map.matchAll(/^\| `([\w/-]+\.js)` \| (\w+) \|/gm)].map(m => [m[1], LAYERS.indexOf(m[2])]));
+  const wrong = [];
+  for (const [file, from] of layer) {
+    assert.ok(from >= 0, file + ' has no known layer');
+    for (const [, target] of read('src', file).matchAll(/\b(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) {
+      const name = path.posix.join(path.posix.dirname(file), target);
+      assert.ok(layer.has(name), file + ' imports ' + name + ', which is not in the module table');
+      if (layer.get(name) < from) wrong.push(file + ' -> ' + name);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test('top-level menu entries appear in the menu tree', () => {
   const menu = read('src', 'tui.js').split("message: 'What do you want to do?'")[1].split('] });')[0];
   const labels = [...menu.matchAll(/label: '([^']+)'/g)].map(m => m[1]);

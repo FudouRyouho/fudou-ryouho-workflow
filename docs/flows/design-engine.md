@@ -1,7 +1,7 @@
 # Flow: design engine
 
 Command: `design`. Modules: `design/command.js`, `design/upstream.js`,
-`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/rename.js`,
+`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/rename.js`, `design/folders.js`,
 `design/check.js`, `design/install.js`, `design/mcp.js`, `design/inbox.js`. Back to the
 [architecture map](../architecture.md).
 
@@ -58,7 +58,7 @@ Notes:
 
 Every installed file carries a mark. A skill without it, or a `design` server of
 something else, is reported as `skipped` and left alone. Files that change are
-backed up first. To undo, prefer `design uninstall` over `restore`: Claude Code
+backed up first, and if one changed after it was read nothing is written. To undo, prefer `design uninstall` over `restore`: Claude Code
 keeps other data in `.claude.json`, and a backup would bring back the old one.
 
 After a new `design build`, run `design install` again to update the skills.

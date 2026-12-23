@@ -206,7 +206,7 @@ test('design build works with the pinned gentle-shell', { skip: !process.env.FRW
       assert.deepEqual(lines.filter((line) => pi.test(line)), [], file);
     }
     // The MCP tools restate the parameters of the Pi tools; this notices when upstream changes them.
-    const adapter = fetchSource({ root: path.join(s.data, 'design'), pin: PIN, log() {} }).read('extensions/gentle-design.ts').toString('utf8');
+    const adapter = fetchSource({ dir: s.data, pin: PIN, log() {} }).read('extensions/gentle-design.ts').toString('utf8');
     for (const [name, tool] of [['DesignParams', DESIGN], ['DesignCommentsParams', COMMENTS]]) {
       const block = adapter.split(`const ${name} = Type.Object({`)[1].split('\n});')[0];
       assert.deepEqual([...block.matchAll(/^\t(\w+):/gm)].map((m) => m[1]), Object.keys(tool.inputSchema));

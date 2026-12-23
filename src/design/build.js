@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
+import { designFolders } from './folders.js';
 import { PATCHES } from './patches.js';
 import { renameFolder } from './rename.js';
 import { fetchSource, PIN, workFolder } from './upstream.js';
@@ -108,8 +109,7 @@ function writeBuild({ stage, source, pin, patches, stripTypes }) {
 }
 
 // The build that works stays reachable until the new one has taken its place.
-function replaceBuild(stage, current) {
-  const previous = current + '.previous';
+function replaceBuild(stage, { current, previous }) {
   if (fs.existsSync(current)) {
     fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
     renameFolder(current, previous);
@@ -125,14 +125,13 @@ function replaceBuild(stage, current) {
 
 export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes }) {
   const strip = requireStripTypes(stripTypes);
-  const root = path.join(dir, 'design');
-  const source = fetchSource({ root, pin, log });
-  const stage = workFolder(root);
+  const folders = designFolders(dir).contents;
+  const source = fetchSource({ dir, pin, log });
+  const stage = workFolder(dir);
   try {
     writeBuild({ stage, source, pin, patches, stripTypes: strip });
     await smokeTest(stage);
-    const current = path.join(root, 'current');
-    replaceBuild(stage, current);
-    return { dir: current, tag: pin.tag, commit: pin.commit };
+    replaceBuild(stage, folders);
+    return { dir: folders.current, tag: pin.tag, commit: pin.commit };
   } finally { fs.rmSync(stage, { recursive: true, force: true, maxRetries: 5 }); }
 }

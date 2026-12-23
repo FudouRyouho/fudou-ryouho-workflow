@@ -9,7 +9,7 @@ reference: it stops at commands, modules, files and external systems.
 When you add, rename or remove a command, a module, a top-level menu entry or
 a state file, update this page and the matching flow in the same change.
 `test/docs-map.test.js` fails when a command, a `src/` module or a top-level
-menu entry is missing here. It cannot check the flows, so review them whenever
+menu entry is missing here, and when a module imports one from a layer above. It cannot check the flows, so review them whenever
 a command changes. The maps describe the code as it is, not as it is planned.
 
 Reading order: the responsibilities table, then sections 1 to 4, then the flow
@@ -90,7 +90,7 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
 and the `design/` modules only use each other, `version.js`, the config, path
-and backup modules for `design install`, and `upgrade.js` for `design check`.
+and backup modules for `design install`, and `release.js` for `design check`.
 
 ```mermaid
 flowchart TB
@@ -125,7 +125,7 @@ flowchart TB
     statusunison["status-unison.js"]
     engramagents["engram-agents.js"]
     engramlauncher["engram-launcher.js"]
-    designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/check.js, install.js, mcp.js, inbox.js"]
+    designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/check.js, install.js, mcp.js, inbox.js, folders.js"]
   end
   subgraph L4["Foundation"]
     direction LR
@@ -135,6 +135,7 @@ flowchart TB
     sshopts["ssh-options.js"]
     jsonout["json-output.js"]
     paths["paths.js"]
+    release["release.js"]
     version["version.js"]
   end
   L1 --> L2 --> L3 --> L4
@@ -147,20 +148,21 @@ flowchart TB
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
 | `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
 | `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `paths`, `render`, `targets` |
-| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `markers`, `skill`, `sync`, `targets`, `version` |
+| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
-| `upgrade.js` | Commands | Release check and local Unison version check. | none |
+| `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
 | `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp` |
-| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
-| `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `upgrade` |
+| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
+| `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `release` |
 | `design/patches.js` | Services | The text replacements that make the canvas and the skill describe this CLI instead of Pi. | none |
-| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `paths`, `version` |
-| `design/upstream.js` | Services | The gentle-shell pin; fetches the release and reads its files. | `design/rename` |
-| `design/mcp.js` | Services | The MCP server: both upstream tools, the inbox tool, and the canvas it owns. | `design/inbox`, `version` |
+| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `design/folders`, `paths`, `version` |
+| `design/upstream.js` | Services | The gentle-shell pin; fetches the release and reads its files. | `design/folders`, `design/rename` |
+| `design/mcp.js` | Services | The MCP server: both upstream tools, the inbox tool, and the canvas it owns. | `design/folders`, `design/inbox`, `version` |
+| `design/folders.js` | Services | The folders of the module in the data directory; `--purge` deletes what it lists. | none |
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
 | `design/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
@@ -180,6 +182,7 @@ flowchart TB
 | `json-output.js` | Foundation | The one JSON envelope every `--json` command answers with (see `docs/json.md`). | none |
 | `ssh-options.js` | Foundation | The ssh options every call shares, plus the isolated set used by status probes. | none |
 | `paths.js` | Foundation | Package and modules locations. | none |
+| `release.js` | Foundation | Latest GitHub release and version comparison. | none |
 | `version.js` | Foundation | CLI version from `package.json`. | `paths` |
 
 ## 3. State and files
