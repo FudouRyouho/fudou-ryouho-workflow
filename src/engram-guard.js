@@ -164,6 +164,7 @@ export function applyGuard(row, context) {
   const undo = [];
   const revert = () => { let ok = true; for (const step of undo.reverse()) { try { step(); } catch { ok = false; } } return ok; };
   const previous = readRecord(context.dir);
+  const raw = readPlain(recordFile(context.dir));
   // A second run keeps what the first one recorded.
   const record = { created: [], ...previous };
   try {
@@ -192,6 +193,7 @@ export function applyGuard(row, context) {
     }
     fs.mkdirSync(context.dir, { recursive: true });
     writeFileAtomic(recordFile(context.dir), JSON.stringify(record, null, 2) + '\n');
+    undo.push(() => (raw ? writeFileAtomic(recordFile(context.dir), raw) : fs.rmSync(recordFile(context.dir))));
   } catch (error) {
     revert();
     throw error;

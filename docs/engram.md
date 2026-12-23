@@ -102,7 +102,8 @@ a preview:
 - an "Engram is remote only" section in the Claude and Codex instructions.
 
 Restart agents and terminals afterwards. The old local store is never deleted.
-`uninstall` removes what `--fix` added, recorded in `engram-guard.json` in the
+`uninstall` without `--target` or `--file` (or with `--purge`) removes what
+`--fix` added, recorded in `engram-guard.json` in the
 data directory; a block or rule you made yourself stays. `restore` returns only
 the edited files, not the block.
 

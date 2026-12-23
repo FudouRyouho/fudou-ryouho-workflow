@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
+import { inspectGuard, applyGuard } from '../src/engram-guard.js';
 
 const remote = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
 
@@ -31,7 +32,7 @@ function fixture(t, { platform = 'win32', engram = remote } = {}) {
       log: (s) => logs.push(s), ask: async () => answers.shift(), interactive: false });
     return { code, text: logs.join('\n') };
   };
-  return { home, settings, rules, user, cli };
+  return { home, settings, rules, user, run, cli };
 }
 
 test('doctor reports the open local store and writes nothing', async (t) => {
@@ -66,7 +67,7 @@ test('--fix installs the guard once, keeping the rest of the files; uninstall re
   assert.match(again.text, /guard: ok/);
   assert.match(again.text, /local-store: ok/);
 
-  const removed = await cli(['uninstall', '--file', rules]);
+  const removed = await cli(['uninstall']);
   assert.equal(removed.code, 0, removed.text);
   assert.equal(user.value, undefined);
   assert.equal(fs.existsSync(blocker), false);
@@ -136,7 +137,7 @@ test('uninstall removes only what --fix added', async (t) => {
   fs.writeFileSync(settings, JSON.stringify({ permissions: { deny: ['Bash(engram save:*)'] } }, null, 2).replace(/\n/g, '\r\n'));
   await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
   assert.match(fs.readFileSync(settings, 'utf8'), /\r\n/);
-  await cli(['uninstall', '--file', rules]);
+  await cli(['uninstall']);
   assert.equal(fs.readFileSync(blocker, 'utf8'), 'MY OWN NOTE');
   assert.equal(user.value, blocker);
   assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { permissions: { deny: ['Bash(engram save:*)'] } });
@@ -148,7 +149,7 @@ test('uninstall removes the block even when the rules section is gone', async (t
   await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
   fs.writeFileSync(rules, '# Mine\n');
   fs.rmSync(path.join(home, '.codex', 'AGENTS.md'));
-  assert.equal((await cli(['uninstall', '--file', rules])).code, 0);
+  assert.equal((await cli(['uninstall'])).code, 0);
   assert.equal(user.value, undefined);
   assert.equal(fs.existsSync(path.join(home, 'engram-local-disabled.txt')), false);
   assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { model: 'x', env: { KEEP: '1' }, permissions: { deny: ['Read(.env)'] } });
@@ -191,4 +192,26 @@ test('--fix asks what to repair and lists the valid choices on a wrong one', asy
   assert.match(asked[0], /^Repair \(guard\), comma separated; blank cancels: $/);
   assert.match(logs.join('\n'), /Select only listed items, once each: guard\./);
   assert.equal(user.value, undefined);
+});
+
+test('uninstall of named targets keeps the block; --purge removes it', async (t) => {
+  const { home, rules, user, cli } = fixture(t);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const blocker = path.join(home, 'engram-local-disabled.txt');
+  for (const argv of [['uninstall', '--file', rules], ['uninstall', '--target', 'claude']]) {
+    assert.equal((await cli(argv)).code, 0);
+    assert.equal(user.value, blocker);
+    assert.match(fs.readFileSync(rules, 'utf8'), /engram-remote/);
+  }
+  await cli(['uninstall', '--purge', '--file', rules]);
+  assert.equal(user.value, undefined);
+  assert.equal(fs.existsSync(blocker), false);
+});
+
+test('a reverted fix leaves no record behind', (t) => {
+  const { home, user, run } = fixture(t);
+  const context = { home, dir: home, env: {}, platform: 'win32', run };
+  applyGuard(inspectGuard(context)[1], context)();
+  assert.equal(user.value, undefined);
+  assert.equal(fs.existsSync(path.join(home, 'engram-guard.json')), false);
 });

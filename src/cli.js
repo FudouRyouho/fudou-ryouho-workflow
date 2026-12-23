@@ -159,7 +159,10 @@ export async function main(argv, io = {}) {
       const targets = opts.targets.length ? opts.targets : config?.targets;
       if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
       report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
-      report(log, removeGuard({ config, dir, home, env, platform, run: io.run, dryRun: opts.dryRun }), opts.dryRun);
+      // The block covers the whole PC, so naming targets leaves it in place.
+      if (!opts.targets.length || opts.purge) {
+        report(log, removeGuard({ config, dir, home, env, platform, run: io.run, dryRun: opts.dryRun }), opts.dryRun);
+      }
       if (opts.purge) {
         const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
