@@ -53,3 +53,18 @@ test('sync keeps a byte order mark', async (t) => {
   assert.equal((await cli('sync')).code, 0);
   assert.ok(fs.readFileSync(file, 'utf8').startsWith('\uFEFF# mine'));
 });
+
+test('sync refuses to overwrite a skill file that is not UTF-8', async (t) => {
+  const { home, cli } = fixture(t);
+  const config = path.join(home, 'config.json');
+  const data = JSON.parse(fs.readFileSync(config, 'utf8'));
+  fs.writeFileSync(config, JSON.stringify({ ...data, targets: [{ name: 'claude' }] }));
+  assert.equal((await cli('sync')).code, 0);
+  const skill = path.join(home, '.claude', 'skills', 'skill-workflow', 'audit.md');
+  const latin = Buffer.from('caf\xe9\n', 'latin1');
+  fs.writeFileSync(skill, latin);
+  const { code, text } = await cli('sync');
+  assert.equal(code, 1);
+  assert.match(text, /audit\.md is not UTF-8/);
+  assert.ok(fs.readFileSync(skill).equals(latin));
+});

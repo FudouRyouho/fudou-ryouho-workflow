@@ -35,6 +35,15 @@ function fixture(t, { platform = 'win32', engram = remote } = {}) {
   return { home, settings, rules, user, run, cli };
 }
 
+// Adds a rules target, so uninstall has something of its own to remove.
+function withTarget(home, file) {
+  const config = path.join(home, 'config.json');
+  const data = JSON.parse(fs.readFileSync(config, 'utf8'));
+  Object.assign(data.values, { ghUser: 'g', unisonRemote: '/u' });
+  fs.writeFileSync(config, JSON.stringify({ ...data, targets: [{ file }] }));
+  return file;
+}
+
 test('doctor reports the open local store and writes nothing', async (t) => {
   const { home, settings, rules, user, cli } = fixture(t);
   const before = [fs.readFileSync(settings, 'utf8'), fs.readFileSync(rules, 'utf8')];
@@ -218,6 +227,7 @@ test('a reverted fix leaves no record behind', (t) => {
 
 test('a user variable that cannot be read stops --fix and uninstall before any change', async (t) => {
   const { home, settings, rules, user, run } = fixture(t);
+  withTarget(home, rules);
   let readable = true;
   const flaky = (command, args, options) => (readable || args.at(-1).includes('SetEnvironmentVariable')
     ? run(command, args, options) : { status: 1, stdout: '' });
@@ -227,6 +237,7 @@ test('a user variable that cannot be read stops --fix and uninstall before any c
       log: (s) => logs.push(s), ask: async () => answers.shift(), interactive: false });
     return { code, text: logs.join('\n') };
   };
+  assert.equal((await cli(['sync'])).code, 0);
   user.value = 'D:\\my\\engram';
   readable = false;
   const before = fs.readFileSync(settings, 'utf8');
@@ -250,6 +261,9 @@ test('a user variable that cannot be read stops --fix and uninstall before any c
 
 test('uninstall names a file it cannot safely edit and keeps the block', async (t) => {
   const { home, rules, user, cli } = fixture(t);
+  const target = withTarget(home, path.join(home, 'notes.md'));
+  assert.equal((await cli(['sync'])).code, 0);
+  const synced = fs.readFileSync(target, 'utf8');
   await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
   fs.linkSync(rules, rules + '.hard');
   const { code, text } = await cli(['uninstall']);
@@ -257,4 +271,5 @@ test('uninstall names a file it cannot safely edit and keeps the block', async (
   assert.match(text, /Cannot safely edit: .*CLAUDE\.md/);
   assert.ok(user.value);
   assert.ok(fs.existsSync(path.join(home, 'engram-guard.json')));
+  assert.equal(fs.readFileSync(target, 'utf8'), synced);
 });

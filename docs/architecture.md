@@ -152,7 +152,7 @@ flowchart TB
 | `tui.js` | Entry | Interactive menu; builds argv and calls `run`. | `projects`, `config`, `backup`, `targets` |
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
 | `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
-| `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `paths`, `render`, `targets` |
+| `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `atomic-write`, `paths`, `render`, `targets` |
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
