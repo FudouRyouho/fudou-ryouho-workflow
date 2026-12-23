@@ -1,11 +1,14 @@
 import { buildDesign } from './build.js';
-import { checkDesign, printCheck } from './check.js';
+import { jsonResult } from '../json-output.js';
+import { checkData, checkDesign, printCheck } from './check.js';
 import { installDesign, uninstallDesign } from './install.js';
 
-const USAGE = 'Usage: fudou-ryouho-workflow design build|check|mcp|install [--dry-run]|uninstall [--dry-run]';
+const USAGE = 'Usage: fudou-ryouho-workflow design build|check [--json]|mcp|install [--dry-run]|uninstall [--dry-run]';
 
-export async function designCommand(args, { dir, home, env, log, report, fetchLatest, designPin, designPatches, stripTypes }) {
-  const [action, ...flags] = args;
+export async function designCommand(argv, { dir, home, env, log, report, fetchLatest, designPin, designPatches, stripTypes }) {
+  const json = argv.includes('--json');
+  const [action, ...flags] = argv.filter((arg) => arg !== '--json');
+  if (json && action !== 'check') throw new Error('Only "design check" accepts --json.');
   const installs = ['install', 'uninstall'].includes(action);
   const dryRun = installs && flags[0] === '--dry-run';
   if (!(installs || ['build', 'check', 'mcp'].includes(action)) || flags.length !== (dryRun ? 1 : 0)) throw new Error(USAGE);
@@ -16,7 +19,9 @@ export async function designCommand(args, { dir, home, env, log, report, fetchLa
     return 0;
   }
   if (action === 'check') {
-    printCheck(await checkDesign({ dir, log, fetchLatest, pin: designPin, patches: designPatches, stripTypes }), { log, pin: designPin });
+    const result = await checkDesign({ dir, log: json ? () => {} : log, fetchLatest, pin: designPin, patches: designPatches, stripTypes });
+    if (json) log(jsonResult(0, checkData(result, { pin: designPin })));
+    else printCheck(result, { log, pin: designPin });
     return 0;
   }
   if (action === 'build') {

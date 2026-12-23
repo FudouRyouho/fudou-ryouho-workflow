@@ -44,7 +44,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js` | Registry, `project status` and `project flow`. |
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
-| `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release. `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
+| `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
@@ -155,7 +155,7 @@ flowchart TB
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
-| `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp` |
+| `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp`, `json-output` |
 | `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
 | `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `release` |
 | `design/patches.js` | Services | The text replacements that make the canvas and the skill describe this CLI instead of Pi. | none |
@@ -253,6 +253,7 @@ flowchart LR
   root --> mb["Backups and restore<br/>backup list, restore"]
   root --> mc["Configuration<br/>config show, config set, targets"]
   root --> mp["Projects"]
+  root --> mg["Design<br/>design build, check,<br/>install, uninstall"]
   root --> mx["Uninstall<br/>uninstall --dry-run, uninstall"]
   root --> me["Exit"]
 ```

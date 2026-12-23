@@ -62,7 +62,7 @@ test('with a terminal, the menu opens and Exit ends it with code 0', async () =>
     assert.equal(code, 0);
     assert.equal(ui.seen[0].kind, 'intro');
     const menuPrompt = ui.seen.find((p) => p.kind === 'select');
-    assert.deepEqual(menuPrompt.options, ['install', 'sync', 'upgrade', 'doctor', 'backups', 'config', 'projects', 'uninstall', 'exit']);
+    assert.deepEqual(menuPrompt.options, ['install', 'sync', 'upgrade', 'doctor', 'backups', 'config', 'projects', 'design', 'uninstall', 'exit']);
     assert.ok(ui.seen.some((p) => p.kind === 'outro'));
   } finally { s.rm(); }
 });

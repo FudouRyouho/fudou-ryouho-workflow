@@ -63,6 +63,8 @@ keeps other data in `.claude.json`, and a backup would bring back the old one.
 
 After a new `design build`, run `design install` again to update the skills.
 
+The menu runs the same commands under **Design**, and asks before each one that writes.
+
 ## Serve
 
 ```mermaid
@@ -97,7 +99,7 @@ sequenceDiagram
 
 ## Moving the pin
 
-`design check` asks GitHub for the latest release. When there is a newer one, it
+`design check` asks GitHub for the latest release (`--json` gives the same facts, see [JSON output](../json.md)). When there is a newer one, it
 reads it from a temporary clone and lists the design files that changed (engine,
 canvas, the two skills and the Pi adapter whose parameters the MCP tools
 restate), whether it would still build, and the patches that no longer match.
