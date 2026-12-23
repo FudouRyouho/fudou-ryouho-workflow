@@ -11,6 +11,9 @@ Needs the user's approval of the whole plan before any write.
 - `<hub>`: `~/projects/<name>/<name>.git` (bare repo on the hub)
 - `<branch>`: the current branch. `<default>`: read from git.
 
+Name the bare repository `<name>.git`, never `repo.git`: tools derive the project name from the
+`origin` basename.
+
 ### Name resolution
 
 Local folder name is not the project name. Resolve `<name>` in order, stop at first match:

@@ -1,6 +1,7 @@
 # Unison sync
 
-Runs only when the user orders it, with one `-path` per line of `.unison-paths`.
+Runs only when the user orders it, with one `-path` per line of `.unison-paths`. It applies only
+when `.unison-paths` exists in the project root and `/.unison-paths` is in `.gitignore`.
 
 ### Fixed variables
 

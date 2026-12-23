@@ -22,6 +22,10 @@ scope, ask for it and stop. The invocation authorizes the steps it names and not
 - Never merge unless ordered, and only the commit you audited.
 - Never delete a branch, force a push or rewrite published history.
 - Never probe or reuse ambient SSH agents or sockets.
+- The PC has no `github` remote: the hub is the only way out.
+- Never show the hub diff unless asked. When asked: `ssh {{host}} 'git -C <hub> log --oneline
+  github/<default>..<branch>'` and `ssh {{host}} 'git -C <hub> diff --stat github/<default> <branch>'`,
+  where `<hub>` is `~/projects/<name>/<name>.git`.
 
 ## Decision Gates
 
