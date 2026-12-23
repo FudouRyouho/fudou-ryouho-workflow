@@ -40,7 +40,7 @@ Run the command with no arguments in a terminal:
 fudou-ryouho-workflow
 ```
 
-It offers Install / reconfigure, Sync (preview or apply), Check for updates, Backups and restore, Doctor, Configuration, Projects, Design, Uninstall and Exit. The menu only asks questions and then runs the same commands listed below, so it behaves exactly like the command line. Destructive steps (restore, uninstall, purge, and the design ones that write) show a preview and ask for confirmation, with "No" as the default. Esc or Ctrl+C goes back.
+It offers Install / reconfigure, Sync (preview or apply), Check for updates, Backups and restore, Doctor, Configuration, Projects, Design, Uninstall and Exit. The menu only asks questions and then runs the same commands listed below, so it behaves exactly like the command line. Destructive steps (restore, uninstall, purge) and the design ones that write ask for confirmation, with "No" as the default, and show a preview first, except building the design engine, which only says what it will do. Esc or Ctrl+C goes back.
 
 The menu needs a real terminal. Where there is none (a pipe, a script, some Git Bash windows) the command prints the help text instead, as it always did; use the commands or another terminal.
 
