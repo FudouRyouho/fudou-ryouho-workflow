@@ -91,7 +91,7 @@ test('changed files invalidate the confirmed plan before any backup', async t =>
   const log=[];
   const code=await main(['doctor','engram','--fix'],{home,env:{FUDOU_RYOUHO_WORKFLOW_HOME:home,PATH:''},
     log:s=>log.push(s),ask: async question=>{
-      if (question.startsWith('Agents')) return 'claude';
+      if (question.startsWith('Repair (')) return 'claude';
       fs.writeFileSync(target,'{"external":true}');
       return 'yes';
     }});

@@ -179,3 +179,16 @@ test('engram save measures bytes and refuses binary or truncated content', async
   assert.equal((await save('\uFEFFhi')).sent, 'hi');
   assert.match((await save('hi', { id: 1, project: 'demo', truncation: { truncated: true } })).text, /truncated/);
 });
+
+test('--fix asks what to repair and lists the valid choices on a wrong one', async (t) => {
+  const { home, user } = fixture(t);
+  const asked = [];
+  const logs = [];
+  const code = await main(['doctor', 'engram', '--fix'], { home, platform: 'win32', run: () => ({ status: 1, stdout: '' }),
+    env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' }, interactive: false, log: (s) => logs.push(s),
+    ask: async (question) => { asked.push(question); return 'claude'; } });
+  assert.equal(code, 1);
+  assert.match(asked[0], /^Repair \(guard\), comma separated; blank cancels: $/);
+  assert.match(logs.join('\n'), /Select only listed items, once each: guard\./);
+  assert.equal(user.value, undefined);
+});

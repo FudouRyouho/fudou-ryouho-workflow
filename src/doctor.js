@@ -30,8 +30,8 @@ function setupHint(engram = {}) {
 
 async function choose(rows, {ui, ask}) {
   const options = rows.map(r => ({value:r.name, label:r.name, hint:r.detail}));
-  if (ui) return ui.multiselect({message:'Repair which agents?',options,required:false});
-  const input = await ask('Agents (' + options.map(o => o.value).join(', ') + '), comma separated; blank cancels: ');
+  if (ui) return ui.multiselect({message:'What should be repaired?',options,required:false});
+  const input = await ask('Repair (' + options.map(o => o.value).join(', ') + '), comma separated; blank cancels: ');
   return input?.trim() ? input.trim().split(/\s*,\s*/) : [];
 }
 
@@ -42,7 +42,7 @@ async function repair(rows, inspect, config, io) {
   const names = await choose(candidates,io);
   if (!names?.length) { log('Cancelled.'); return; }
   const selected = candidates.filter(r => names.includes(r.name));
-  if (selected.length !== names.length) throw new Error('Select only listed agents, once each.');
+  if (selected.length !== names.length) throw new Error('Select only listed items, once each: ' + candidates.map(r => r.name).join(', ') + '.');
   const plan = selected.map(r => r.detail + ': ' + r.file).join('\n') +
     (selected.some(r => r.after) ? '\nUse launcher: ' + launcher : '') + '\nBack up original files under ' + path.join(dir,'backups');
   log(plan);
