@@ -364,3 +364,56 @@ test('the Doctor menu can check one registered project or all of them', async t 
   const chooser = ui.seen.find(p => p.message === 'Registered projects');
   assert.deepEqual(chooser.options, [folder, 'back']);
 });
+
+test('the project menu previews push and publish, runs them only when confirmed and hides them when disabled', async t => {
+  const s = sandbox();
+  t.after(s.rm);
+  const folder = path.join(s.root, 'study');
+  const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8', stdio: 'pipe' }).trim();
+  fs.mkdirSync(folder);
+  git('init', '-q', '-b', 'main');
+  git('-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid', 'commit', '-qm', 'base', '--allow-empty');
+  git('remote', 'add', 'origin', 'u@h:projects/study/study.git');
+  fs.writeFileSync(path.join(folder, 'notes.md'), 'x');
+  s.mk('data/config.json', JSON.stringify({ values: { host: 'u@h', hubHome: '~' }, targets: [] }));
+  const commit = git('rev-parse', 'HEAD');
+  const calls = [];
+  const io = {
+    flowPush: () => { calls.push('push'); },
+    flowSSH: () => { calls.push('ssh'); return commit + '\n' + commit + '\n'; },
+  };
+  const leave = ['back', 'back', 'exit'];
+
+  let { ui } = await s.menu(['projects', 'path', folder, 'publish', false, ...leave], io);
+  assert.equal(ui.left(), 0);
+  assert.deepEqual(calls, []);
+  const preview = ui.shown.at(-1).text;
+  assert.match(preview, new RegExp('Branch: main @ ' + commit.slice(0, 7)));
+  assert.match(preview, /not committed.*notes\.md/i);
+  assert.match(preview, /hub → GitHub/);
+  assert.doesNotMatch(preview, /set -eu|GIT_SSH_COMMAND/);
+
+  ({ ui } = await s.menu(['projects', 'path', folder, 'push', true, ...leave], io));
+  assert.deepEqual(calls, ['push']);
+  assert.match(ui.shown.at(-1).text, /Hub: pushed/);
+
+  calls.length = 0;
+  ({ ui } = await s.menu(['projects', 'path', folder, 'publish', true, ...leave], io));
+  assert.deepEqual(calls, ['push', 'ssh']);
+  assert.match(ui.shown.at(-1).text, /GitHub: published/);
+
+  calls.length = 0;
+  ({ ui } = await s.menu(['projects', 'path', folder, 'add', 'disable', ...leave], io));
+  const screens = ui.seen.filter(p => p.options?.includes('status') && p.options.includes('engram'));
+  assert.deepEqual(screens.map(p => [p.options.includes('push'), p.options.includes('publish')]),
+    [[true, true], [true, true], [false, false]]);
+
+  // A refusal is shown as a message, not as JSON, and asks for no confirmation.
+  git('remote', 'set-url', 'origin', 'other@host:x.git');
+  s.mk('data/projects.json', JSON.stringify({ projects: [], roots: [] }));
+  ({ ui } = await s.menu(['projects', 'path', folder, 'push', ...leave], io));
+  assert.equal(ui.left(), 0);
+  assert.equal(ui.shown.at(-1).isError, true);
+  assert.match(ui.shown.at(-1).text, /^Expected origin to point to the configured hub/);
+  assert.deepEqual(calls, []);
+});

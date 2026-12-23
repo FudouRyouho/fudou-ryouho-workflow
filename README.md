@@ -131,8 +131,10 @@ to inspect another checkout.
 
 The interactive menu always starts at the main menu. Under **Projects**, choose
 **Open current repository**, **Open by path**, or **Registered projects**.
-Opening a checkout is local. Only selecting a workflow status channel queries
-the hub. After a check, select another channel or go back to the same project.
+Opening a checkout is local. Only selecting a workflow status channel, or
+confirming **Push to hub** or **Publish to GitHub**, contacts the hub. Both show
+the branch and what will not be sent first, and default to not continuing; they
+are hidden for a disabled project. After a check, select another channel or go back to the same project.
 Registration changes refresh the project menu. **Change project** returns to
 Projects; **Back** or cancel goes up one level. Discovery asks before applying.
 
