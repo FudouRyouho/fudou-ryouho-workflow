@@ -4,8 +4,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { injectSection } from './markers.js';
 import { writeFileAtomic } from './atomic-write.js';
-import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
-import { cliVersion } from './version.js';
 
 const VARIABLE = 'ENGRAM_DATA_DIR';
 const BLOCKER = 'engram-local-disabled.txt';
@@ -209,9 +207,9 @@ export function applyGuard(row, context) {
   return revert;
 }
 
-/** Takes out the rules section and whatever the record says --fix added. Nothing else. */
-export function removeGuard(context) {
-  const { dir, config, dryRun } = context;
+// Reads everything the removal needs and refuses what it cannot do, without writing.
+function planRemoval(context) {
+  const { dir } = context;
   const record = readRecord(dir);
   const { settings, rules } = agentFiles(context);
   const changes = rules.map(({ file }) => ({ file, before: readPlain(file) })).filter((c) => c.before)
@@ -220,7 +218,7 @@ export function removeGuard(context) {
   const unsafe = [...rules.map(({ file }) => file).filter((file) => readPlain(file) === undefined && contains(file, SECTION_ID)),
     ...(settings && record?.settings && readPlain(settings) === undefined ? [settings] : [])];
   if (unsafe.length) throw new Error('Cannot safely edit: ' + unsafe.join(', ') + '. The Engram block was left in place.');
-  if (!record && !changes.length) return [];
+  if (!record && !changes.length) return null;
   for (const c of changes) c.remove = !c.after.trim() && record?.created.includes(c.file);
   const before = settings && record?.settings ? readPlain(settings) : null;
   if (before) {
@@ -231,11 +229,27 @@ export function removeGuard(context) {
   const variable = record?.variable && userVariable(context) === record.variable.value;
   let blocker = false;
   try { blocker = !!record?.blocker && fs.readFileSync(record.blocker, 'utf8') === BLOCKER_TEXT; } catch { /* already gone */ }
+  return { record, changes, variable, blocker };
+}
+
+/** The files removeGuard would change or delete, so the caller can snapshot them first. */
+export function guardFiles(context) {
+  const plan = planRemoval(context);
+  if (!plan) return [];
+  const own = [plan.blocker && plan.record.blocker, plan.record && recordFile(context.dir)];
+  return [...plan.changes.map(({ file }) => file), ...own.filter(Boolean)];
+}
+
+/** Takes out the rules section and whatever the record says --fix added. Nothing else. */
+export function removeGuard(context) {
+  const { dir, dryRun } = context;
+  const plan = planRemoval(context);
+  if (!plan) return [];
+  const { record, changes, variable, blocker } = plan;
   const results = changes.map(({ file }) => ({ file, status: 'removed' }));
   if (variable) results.push({ file: 'user variable ' + VARIABLE, status: 'removed' });
   if (blocker) results.push({ file: record.blocker, status: 'removed' });
   if (dryRun) return results;
-  if (changes.length) createSnapshot({ dir, files: changes.map((c) => c.file), cliVersion: cliVersion() });
   for (const { file, after, remove } of changes) {
     if (remove) fs.rmSync(file);
     else writeFileAtomic(file, after);
@@ -243,6 +257,5 @@ export function removeGuard(context) {
   if (variable) userVariable(context, record.variable.previous);
   if (blocker) fs.rmSync(record.blocker, { force: true });
   fs.rmSync(recordFile(dir), { force: true });
-  pruneSnapshots(dir, resolveKeep(config ?? {}));
   return results;
 }
