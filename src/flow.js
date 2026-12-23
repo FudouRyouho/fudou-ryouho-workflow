@@ -151,7 +151,7 @@ export function runFlow(args, io) {
     }
   } else if (pull) {
     result.previous = branch;
-    Object.assign(result, { hub: 'updated', pc: 'updated' });
+    Object.assign(result, { hub: 'synced', pc: 'updated' });
     let answer;
     try {
       answer = flowSSH(config.host, pullScript(repo)).trim().split(/\r?\n/);

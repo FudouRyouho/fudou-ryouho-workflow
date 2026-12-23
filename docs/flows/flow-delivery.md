@@ -40,3 +40,8 @@ flowchart TD
 - `--json` uses the [envelope](../json.md).
 - Both transports use the isolated ssh options: no agent, no shared connection.
 - The command does not decide whether publishing is authorized.
+
+## `pull` results
+
+`hub`: `synced` (it holds GitHub's default branch and tags) or `failed`.
+`pc`: `updated`, `already up to date`, `ahead of the hub`, `not touched` or `failed`.
