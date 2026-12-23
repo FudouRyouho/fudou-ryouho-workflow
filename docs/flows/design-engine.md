@@ -1,13 +1,12 @@
 # Flow: design engine
 
 Command: `design`. Modules: `design/command.js`, `design/upstream.js`,
-`design/build.js`, `design/smoke.js`. Back to the
+`design/build.js`, `design/smoke.js`, `design/mcp.js`, `design/inbox.js`. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: turn a pinned release of
 [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) into a
-design engine that runs without Pi. Only the build exists today; no agent uses
-it yet.
+design engine that runs without Pi, and serve it to an agent over MCP.
 
 ## Build
 
@@ -41,10 +40,43 @@ Notes:
 - Only the first build of a pin needs the network. `uninstall --purge` deletes
   the clone and the build.
 
+## Serve
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant B as Canvas (browser)
+  participant S as design mcp
+  participant A as Agent
+  A->>S: gentle_design open
+  S->>B: opens the canvas
+  U->>B: comments, Implement this
+  B->>S: message
+  S-->>B: queued
+  Note over S: waits in the inbox
+  U->>A: "apply what I sent"
+  A->>S: gentle_design_inbox
+  S-->>A: oldest message and its id
+  A->>S: gentle_design_inbox, confirm id
+  S-->>A: next message, or empty
+```
+
+- The agent starts `design mcp` in its working directory, and that directory's
+  `design/` is the one served. Claude Code uses the directory it was opened in.
+- `gentle_design` and `gentle_design_comments` keep the names and parameters of
+  gentle-shell. `gentle_design_inbox` is ours: Claude Code cannot be woken by a
+  message, so it reads the inbox when the user asks.
+- A message stays until its id is confirmed. The inbox lives in memory: when
+  the server ends, unread messages are lost, while comments, handoffs and parts
+  stay in their files under `design/<slug>/`.
+- The server starts without a build and says how to make one. The canvas closes
+  with the server. `GENTLE_DESIGN_OPEN_BROWSER=0` keeps the browser closed.
+
 ## Moving the pin
 
 Change the tag and the commit it points to (`git rev-parse <tag>^{commit}`),
-then run the suite with the real release:
+then run the suite with the real release. It also checks that the tool
+parameters still match:
 
 ```sh
 FRW_DESIGN_UPSTREAM=1 node --test test/design-build.test.js
