@@ -25,3 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        env:
+          # One job also builds the real gentle-shell release; it needs the network.
+          FRW_DESIGN_UPSTREAM: ${{ matrix.os == 'ubuntu-latest' && matrix.node == 24 && '1' || '' }}

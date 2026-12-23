@@ -81,7 +81,7 @@ In Git Bash, flags whose value starts with `/` are rewritten to Windows paths. P
 
 Targets: `claude` is `~/.claude/CLAUDE.md`; `--file` takes any Markdown path.
 
-Tests: `npm test` (Node 22+). Heavy dependencies are loaded only where they are used: [`@clack/prompts`](https://github.com/bombshell-dev/clack) by the menu, and the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) with `zod` by `design mcp`.
+Tests: `npm test` (Node 22+). They create many small git repositories in the temporary folder, so they are much slower when it is on a mechanical disk: point `TEMP` and `TMP` (`TMPDIR` on Linux) to a folder on an SSD for that run. Heavy dependencies are loaded only where they are used: [`@clack/prompts`](https://github.com/bombshell-dev/clack) by the menu, and the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) with `zod` by `design mcp`.
 
 ### Manage local projects
 
