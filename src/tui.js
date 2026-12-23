@@ -20,14 +20,14 @@ const friendly = (key) => (value) => {
  * commands and runs them through `run`, so it cannot behave differently from the command line.
  * `ui` is injected (clack in real use, a script in tests). A cancelled prompt (null) goes back one level.
  */
-export async function runMenu({ ui, run, dir, home }) {
+export async function runMenu({ ui, run, dir, home, env }) {
   const asked = (title, result, okTitle) => ui.show(result.code === 0 ? okTitle ?? title : title, result.text || '(nothing to report)', result.code !== 0);
   const exec = async (title, argv) => asked(title, await run(argv));
   const config = () => { try { return loadConfig(dir); } catch { return null; } };
 
   const pickTarget = async () => {
     const kind = await ui.select({ message: 'Which file?', options: [
-      { value: 'claude', label: 'Claude Code', hint: '~/.claude/CLAUDE.md' },
+      { value: 'claude', label: 'Claude Code', hint: resolveTarget({ name: 'claude' }, { home, env }) },
       { value: 'file', label: 'Another file…' },
     ] });
     if (kind === null) return null;
@@ -105,7 +105,7 @@ export async function runMenu({ ui, run, dir, home }) {
     if (action === 'remove') {
       const current = config();
       if (!current) return exec('Targets', ['target', 'list']);
-      const file = await ui.select({ message: 'Remove which target?', options: current.targets.map((t) => ({ value: resolveTarget(t, { home }), label: resolveTarget(t, { home }) })) });
+      const file = await ui.select({ message: 'Remove which target?', options: current.targets.map((t) => ({ value: resolveTarget(t, { home, env }), label: resolveTarget(t, { home, env }) })) });
       return file ? exec('Targets', ['target', 'remove', '--file', file]) : undefined;
     }
     return undefined;

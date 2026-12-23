@@ -14,10 +14,10 @@ import { cliVersion as readCliVersion } from './version.js';
  * before the first write; changed files are snapshotted first so `restore` can undo it.
  * Target files are never deleted, even when they end up empty; the files of the installed skill are.
  */
-export function uninstallAll({ targets, config, dir, home, dryRun, now = new Date(), cliVersion }) {
+export function uninstallAll({ targets, config, dir, home, env, dryRun, now = new Date(), cliVersion }) {
   const keep = resolveKeep(config ?? {});
   const plan = targets.map((target) => {
-    const file = resolveTarget(target, { home });
+    const file = resolveTarget(target, { home, env });
     if (!fs.existsSync(file)) return { file, status: 'absent' };
     const before = fs.readFileSync(file, 'utf8');
     let after = before;
@@ -25,7 +25,7 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
     return { file, after, status: after === before ? 'unchanged' : 'removed' };
   });
 
-  if (wantsSkill(targets, home)) plan.push(...skillRemovalPlan({ home }));
+  if (wantsSkill(targets, { home, env })) plan.push(...skillRemovalPlan({ home, env }));
 
   const changed = plan.filter((p) => p.status === 'removed');
   if (!dryRun && changed.length) {
@@ -34,7 +34,7 @@ export function uninstallAll({ targets, config, dir, home, dryRun, now = new Dat
       if (p.remove) fs.rmSync(p.file);
       else writeFileAtomic(p.file, p.after);
     }
-    if (changed.some((p) => p.remove)) pruneSkillDirectory(home);
+    if (changed.some((p) => p.remove)) pruneSkillDirectory({ home, env });
     pruneSnapshots(dir, keep);
   }
   return plan.map(({ file, status }) => ({ file, status }));

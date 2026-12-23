@@ -5,6 +5,7 @@ import { writeFileAtomic } from '../atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from '../backup.js';
 import { dataDir, loadConfig } from '../config.js';
 import { BIN } from '../paths.js';
+import { claudeDir } from '../targets.js';
 import { designFolders } from './folders.js';
 import { cliVersion } from '../version.js';
 
@@ -15,7 +16,7 @@ const SKILLS = ['gentle-design', 'gentle-ui-design'];
 const SERVER = 'design';
 
 const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
-const skillsDir = ({ home, env }) => path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'skills');
+const skillsDir = (where) => path.join(claudeDir(where), 'skills');
 const settingsFile = ({ home, env }) => path.join(env.CLAUDE_CONFIG_DIR || home, '.claude.json');
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 

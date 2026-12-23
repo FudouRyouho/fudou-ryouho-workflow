@@ -89,8 +89,8 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
-and the `design/` modules only use each other, `version.js`, the config, path
-and backup modules for `design install`, and `release.js` for `design check`.
+and the `design/` modules only use each other, `version.js`, the config, path,
+target and backup modules for `design install`, and `release.js` for `design check`.
 
 ```mermaid
 flowchart TB
@@ -159,7 +159,7 @@ flowchart TB
 | `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
 | `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `release` |
 | `design/patches.js` | Services | The text replacements that make the canvas and the skill describe this CLI instead of Pi. | none |
-| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `design/folders`, `paths`, `version` |
+| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `design/folders`, `paths`, `targets`, `version` |
 | `design/upstream.js` | Services | The gentle-shell pin; fetches the release and reads its files. | `design/folders`, `design/rename` |
 | `design/mcp.js` | Services | The MCP server: both upstream tools, the inbox tool, and the canvas it owns. | `design/folders`, `design/inbox`, `version` |
 | `design/folders.js` | Services | The folders of the module in the data directory; `--purge` deletes what it lists. | none |
@@ -167,7 +167,7 @@ flowchart TB
 | `design/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
-| `targets.js` | Services | Resolves a target to a file path. | none |
+| `targets.js` | Services | Resolves a target to a file path, and the folder of Claude Code (`CLAUDE_CONFIG_DIR`). | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
 | `status-common.js` | Services | Local git, SSH, hub path quoting and project-name helpers. | `ssh-options` |
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |

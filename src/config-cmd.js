@@ -44,12 +44,12 @@ function targetFrom(args) {
   return null;
 }
 
-export function targetCommand(args, { dir, home, log }) {
+export function targetCommand(args, { dir, home, env, log }) {
   const [sub, ...rest] = args;
   if (!['list', 'add', 'remove'].includes(sub)) return null;
   const config = loadConfig(dir);
   if (!config) { log(NO_CONFIG); return 1; }
-  const where = (t) => resolveTarget(t, { home });
+  const where = (t) => resolveTarget(t, { home, env });
 
   if (sub === 'list' && rest.length === 0) {
     for (const t of config.targets) log(`${t.name ?? 'file'}  ${where(t)}`);

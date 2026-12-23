@@ -124,7 +124,7 @@ export async function main(argv, io = {}) {
         const code = await main(args, { ...io, interactive: false, ui: doctorUi, log: (m) => lines.push(m) });
         return { code, text: lines.join('\n') };
       };
-      return await runMenu({ ui, run, dir, home });
+      return await runMenu({ ui, run, dir, home, env });
     }
     if (cmd === 'doctor') return await doctor(rest.filter((a) => a !== '--json'), { ...io, dir, home, env, log, ask, json: rest.includes('--json') });
     if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
@@ -154,7 +154,7 @@ export async function main(argv, io = {}) {
       const config = loadConfig(dir);
       const targets = opts.targets.length ? opts.targets : config?.targets;
       if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
-      report(log, uninstallAll({ targets, config, dir, home, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
+      report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
       if (opts.purge) {
         const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
@@ -164,7 +164,7 @@ export async function main(argv, io = {}) {
       return 0;
     }
     if (cmd === 'config' || cmd === 'target') {
-      const code = (cmd === 'config' ? configCommand : targetCommand)(rest, { dir, home, log });
+      const code = (cmd === 'config' ? configCommand : targetCommand)(rest, { dir, home, env, log });
       if (code !== null) return code;
     }
     if (cmd === 'backup' && rest[0] === 'list') {
