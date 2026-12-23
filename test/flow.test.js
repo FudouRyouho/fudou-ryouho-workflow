@@ -312,3 +312,15 @@ test('pull refuses uncommitted tracked changes before touching the hub, and dry-
   assert.deepEqual(f.calls, []);
   assert.equal(f.current(), 'feat/x');
 });
+
+test('pull says so when there is nothing to bring', async t => {
+  const f = fixture(t);
+  let result = await f.run('pull');
+  assert.match(result.output, /PC: already up to date/);
+  f.local('switch', '-q', 'feat/x');
+  const ahead = f.advance(f.pc);
+  result = await f.run('pull');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /PC: ahead of the hub/);
+  assert.equal(f.tip(f.pc, 'refs/heads/master'), ahead);
+});

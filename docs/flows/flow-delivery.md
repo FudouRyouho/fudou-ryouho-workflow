@@ -28,7 +28,8 @@ flowchart TD
 - Never forces and never deletes a branch.
 - `pull` refuses uncommitted tracked changes. A hub that is only ahead of GitHub
   keeps its commits; a divergence on the hub or the PC stops it, and the
-  checkout stays on its branch. Exit 1: PC not touched. Exit 2: hub updated,
+  checkout stays on its branch. A tag moved on GitHub also stops the hub step:
+  tags are never overwritten. Exit 1: PC not touched. Exit 2: hub updated,
   PC not.
 - The commit found by the preflight is what is sent, on both hops.
 - `--expect "<destination> <branch> <commit>"` refuses when any of them differs

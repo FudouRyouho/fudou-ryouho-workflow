@@ -69,6 +69,7 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
   const contains = (commit, ancestor) => {
     try { git('merge-base', '--is-ancestor', ancestor, commit); return true; } catch { return false; }
   };
+  let state = 'updated';
   if (!has()) {
     git('switch', '-c', branch, tip);
     try { git('branch', '--set-upstream-to=origin/' + branch); } catch { /* no tracking ref yet */ }
@@ -77,11 +78,16 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
     if (!contains(tip, ref) && !contains(ref, tip)) {
       throw new Error('Local ' + branch + ' and the hub have diverged.');
     }
+    if (contains(ref, tip)) state = git('rev-parse', ref) === tip ? 'already up to date' : 'ahead of the hub';
     git('switch', branch);
     try { git('merge', '--ff-only', tip); }
-    catch (error) { git('switch', from); throw error; }
+    catch (error) {
+      // The merge failure is the one worth reporting, even if going back fails too.
+      try { git('switch', from); } catch { /* the checkout stays on the default branch */ }
+      throw error;
+    }
   }
-  return git('rev-parse', 'HEAD');
+  return { commit: git('rev-parse', 'HEAD'), state };
 }
 
 // The hub publishes and then answers where both sides ended up.
@@ -157,7 +163,8 @@ export function runFlow(args, io) {
     if (!code) {
       const [target, tip] = answer;
       try {
-        result.commit = updateCheckout({ branch: target, tip, from: branch, cwd: cwd ?? process.cwd(), env: pushEnv(env), remote: flowPush });
+        const done = updateCheckout({ branch: target, tip, from: branch, cwd: cwd ?? process.cwd(), env: pushEnv(env), remote: flowPush });
+        Object.assign(result, { commit: done.commit, pc: done.state });
         result.branch = target;
       } catch (error) {
         Object.assign(result, { pc: 'failed', error: 'PC update failed: ' + reason(error) });
