@@ -1,11 +1,21 @@
 import fs from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
-import { fetchSource, PATCHES, PIN } from './upstream.js';
+import { PATCHES } from './patches.js';
+import { renameFolder } from './rename.js';
+import { fetchSource, PIN } from './upstream.js';
 import { smokeTest } from './smoke.js';
 
 export const ENTRY = 'lib/gentle-design.ts';
-const ASSETS = 'assets/design-canvas/';
+
+// Release folder of everything that is copied, and its place in the build.
+// Skills are installed under the name they declare.
+const COPIED = {
+  'assets/design-canvas/': 'assets/design-canvas/',
+  'skills/design/': 'skills/gentle-design/',
+  'skills/gentle-ui-design/': 'skills/gentle-ui-design/',
+};
+const REQUIRED = [ENTRY, 'skills/design/SKILL.md', 'skills/gentle-ui-design/SKILL.md'];
 
 // Static, side-effect and dynamic imports of code whose types are already
 // stripped. A form this misses still fails: the smoke test loads the result.
@@ -65,13 +75,14 @@ function compileEngine(source, patch, stripTypes) {
 }
 
 function writeBuild({ stage, source, pin, patches, stripTypes }) {
-  if (!source.files.has(ENTRY)) throw new Error(`${pin.tag} has no ${ENTRY}. Nothing was built.`);
+  for (const file of REQUIRED) if (!source.files.has(file)) throw new Error(`${pin.tag} has no ${file}. Nothing was built.`);
   const patch = patcher(patches);
   const files = compileEngine(source, patch, stripTypes);
   for (const file of source.files) {
-    if (!file.startsWith(ASSETS)) continue;
+    const folder = Object.keys(COPIED).find((prefix) => file.startsWith(prefix));
+    if (!folder) continue;
     const content = source.read(file);
-    files.set(file, patch.touches(file) ? patch.apply(file, content.toString('utf8')) : content);
+    files.set(COPIED[folder] + file.slice(folder.length), patch.touches(file) ? patch.apply(file, content.toString('utf8')) : content);
   }
   patch.finish();
   files.set('LICENSE', source.read('LICENSE'));
@@ -88,16 +99,16 @@ function writeBuild({ stage, source, pin, patches, stripTypes }) {
 function replaceBuild(stage, current) {
   const previous = current + '.previous';
   if (fs.existsSync(current)) {
-    fs.rmSync(previous, { recursive: true, force: true });
-    fs.renameSync(current, previous);
+    fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
+    renameFolder(current, previous);
   }
   try {
-    fs.renameSync(stage, current);
+    renameFolder(stage, current);
   } catch (error) {
-    if (fs.existsSync(previous)) fs.renameSync(previous, current);
+    if (fs.existsSync(previous)) renameFolder(previous, current);
     throw error;
   }
-  fs.rmSync(previous, { recursive: true, force: true });
+  fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
 }
 
 export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes = nodeModule.stripTypeScriptTypes }) {
@@ -112,5 +123,5 @@ export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stri
     const current = path.join(root, 'current');
     replaceBuild(stage, current);
     return { dir: current, tag: pin.tag, commit: pin.commit };
-  } finally { fs.rmSync(stage, { recursive: true, force: true }); }
+  } finally { fs.rmSync(stage, { recursive: true, force: true, maxRetries: 5 }); }
 }

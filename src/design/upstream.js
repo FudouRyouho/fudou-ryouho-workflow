@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { renameFolder } from './rename.js';
 
 // The gentle-shell release the design engine is built from. The tag is what
 // people read; the commit is what is trusted (an annotated tag points to it).
@@ -9,10 +10,6 @@ export const PIN = {
   tag: 'v5.4.0',
   commit: '667f5b0329c9ccff41d95376a6b66651aca99730',
 };
-
-// Exact text replacements applied to the build output, never to the clone:
-// { id, file, find, replace, reason }. `find` must occur exactly once.
-export const PATCHES = [];
 
 function git(args, encoding) {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
@@ -51,9 +48,9 @@ export function fetchSource({ root, pin, log }) {
       if (commit !== pin.commit) {
         throw new Error(`${pin.tag} of ${pin.url} points to ${commit ?? 'no tagged commit'}, not to the pinned ${pin.commit}. Nothing was built.`);
       }
-      fs.rmSync(repo, { recursive: true, force: true });
-      fs.renameSync(incoming, repo);
-    } finally { fs.rmSync(incoming, { recursive: true, force: true }); }
+      fs.rmSync(repo, { recursive: true, force: true, maxRetries: 5 });
+      renameFolder(incoming, repo);
+    } finally { fs.rmSync(incoming, { recursive: true, force: true, maxRetries: 5 }); }
   }
   const files = new Set(git(['--git-dir', repo, 'ls-tree', '-r', '-z', '--name-only', pin.commit], 'utf8').split('\0').filter(Boolean));
   return { files, read: (file) => git(['--git-dir', repo, 'cat-file', 'blob', `${pin.commit}:${file}`]) };

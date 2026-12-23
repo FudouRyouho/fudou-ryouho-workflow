@@ -74,6 +74,10 @@ const FILES = {
   'lib/gentle-design.ts': ENGINE,
   'lib/server.ts': SERVER,
   'lib/unrelated.ts': 'export const unrelated: number = 1;\n',
+  'skills/design/SKILL.md': '---\nname: gentle-design\n---\n\nDesign from the terminal.\n',
+  'skills/gentle-ui-design/SKILL.md': '---\nname: gentle-ui-design\n---\n\nUsable interfaces.\n',
+  'skills/gentle-ui-design/references/motion.md': '# Motion\n',
+  'skills/other/SKILL.md': 'not ours\n',
   'assets/design-canvas/index.html': '<!doctype html><script src="canvas.js"></script>\n',
   'assets/design-canvas/canvas.js': 'export const label = "canvas";\n',
 };
@@ -89,7 +93,7 @@ export function sandbox(changes = {}) {
   const release = (tag, files) => {
     for (const [name, content] of Object.entries(files)) {
       const file = path.join(upstream, name);
-      if (content === null) { fs.rmSync(file); continue; }
+      if (content === null) { fs.rmSync(file, { force: true }); continue; }
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, content);
     }

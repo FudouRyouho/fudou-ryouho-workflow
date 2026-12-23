@@ -70,6 +70,8 @@ check('design mcp offers the upstream tools with their parameters, and the inbox
   });
   for (const tool of tools) assert.doesNotMatch(tool.description, /codemode|\bPi\b|\/gentle:design/);
   assert.match(client.getInstructions(), /gentle_design_inbox/);
+  assert.match(client.getInstructions(), /gentle-design skill/);
+  assert.match(client.getInstructions(), /part does not exist/);
 });
 
 check('the tools ask for the build when it is missing, and work once it exists', async (s, { call }) => {

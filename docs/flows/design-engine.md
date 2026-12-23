@@ -1,12 +1,14 @@
 # Flow: design engine
 
 Command: `design`. Modules: `design/command.js`, `design/upstream.js`,
-`design/build.js`, `design/smoke.js`, `design/mcp.js`, `design/inbox.js`. Back to the
+`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/install.js`,
+`design/mcp.js`, `design/inbox.js`. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: turn a pinned release of
 [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) into a
-design engine that runs without Pi, and serve it to an agent over MCP.
+design engine that runs without Pi, serve it to an agent over MCP, and install
+the skills that tell the agent how to use it.
 
 ## Build
 
@@ -19,7 +21,7 @@ flowchart TD
   clone --> same{"Does the tag point to<br/>the pinned commit?"}
   same -- no --> refuse["Refuse"]
   same -- yes --> stage
-  have -- yes --> stage["Stage a new build:<br/>follow imports, strip types,<br/>apply patches, copy the canvas"]
+  have -- yes --> stage["Stage a new build:<br/>follow imports, strip types,<br/>apply patches, copy the canvas<br/>and the skills"]
   stage --> smoke{"Smoke test"}
   smoke -- fails --> keep["Drop the stage<br/>the previous build stays"]
   smoke -- passes --> swap["Replace design/current"]
@@ -32,13 +34,32 @@ Notes:
 - The build starts at `lib/gentle-design.ts` and follows its imports. An import
   that is neither a `node:` module nor a TypeScript file of the release fails
   the build.
-- A patch (`PATCHES`) is an exact text replacement in the build output. It must
-  match once, or the build fails and names it. There are none yet.
+- A patch (`design/patches.js`) is an exact text replacement in the build
+  output. It must match once, or the build fails and names it. Today they only
+  change texts: Pi commands, and promises of immediate work.
 - The smoke test runs both tools, loads the canvas page and its assets, and
   checks that every action meant for the agent delivers one message. It does
   not open a browser.
 - Only the first build of a pin needs the network. `uninstall --purge` deletes
   the clone and the build.
+
+## Install
+
+`design install` writes to Claude Code, in the home folder or in
+`CLAUDE_CONFIG_DIR`:
+
+- The skills `gentle-design` and `gentle-ui-design`, from the current build. The
+  first one makes the agent use the canvas when a design is asked for in plain
+  words, and also works as `/gentle-design`.
+- The `design` server in `.claude.json`, for every project. One registered by
+  hand for this CLI is taken over and keeps its variables.
+
+Every installed file carries a mark. A skill without it, or a `design` server of
+something else, is reported as `skipped` and left alone. Files that change are
+backed up first. To undo, prefer `design uninstall` over `restore`: Claude Code
+keeps other data in `.claude.json`, and a backup would bring back the old one.
+
+After a new `design build`, run `design install` again to update the skills.
 
 ## Serve
 
@@ -67,9 +88,8 @@ sequenceDiagram
   gentle-shell. `gentle_design_inbox` is ours: Claude Code cannot be woken by a
   message, so it reads the inbox when the user asks.
 - A message stays until its id is confirmed; read again, it says it was already
-  given. The inbox lives in memory: when
-  the server ends, unread messages are lost, while comments, handoffs and parts
-  stay in their files under `design/<slug>/`.
+  given. The inbox lives in memory: when the server ends, unread messages are
+  lost, while comments, handoffs and parts stay in their files under `design/<slug>/`.
 - The server starts without a build and says how to make one. The canvas closes
   with the server. `GENTLE_DESIGN_OPEN_BROWSER=0` keeps the browser closed.
 

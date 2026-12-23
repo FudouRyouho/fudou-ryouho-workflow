@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { cliVersion } from '../version.js';
 import { createInbox } from './inbox.js';
 
-const INSTRUCTIONS = `Design canvas for HTML artboards under design/<slug>/. What the user sends from the canvas (comments, "Implement this", "Implement only this") waits in an inbox and does not reach you on its own. When the user asks you to apply or look at what they sent, call gentle_design_inbox until the inbox is empty, then act: a later message can edit an earlier one.`;
+const INSTRUCTIONS = `Design canvas for HTML artboards under design/<slug>/. For any request for a UI design, mockup, screen, landing page or visual directions, or to show an existing design, follow the gentle-design skill when it is available. What the user sends from the canvas (comments, "Implement this", "Implement only this") waits in an inbox and does not reach you on its own. When the user asks you to apply or look at what they sent, call gentle_design_inbox until the inbox is empty, then act: a later message can edit an earlier one. For "Implement only one part", report its handoff as in_progress before any work; when the part does not exist, the user removed it from the canvas: skip it, say so, and do not ask about it.`;
 
 // Names and parameters are the ones of the gentle-shell tools
 // (extensions/gentle-design.ts), so texts written for those stay valid here.

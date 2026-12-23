@@ -44,7 +44,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js` | Registry, `project status` and `project flow`. |
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
-| `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine. `design mcp`: serves it over stdio. |
+| `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 
 ```mermaid
@@ -89,7 +89,8 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
-and the `design/` modules only use each other and `version.js`.
+and the `design/` modules only use each other, `version.js`, and the config,
+path and backup modules for `design install`.
 
 ```mermaid
 flowchart TB
@@ -124,7 +125,7 @@ flowchart TB
     statusunison["status-unison.js"]
     engramagents["engram-agents.js"]
     engramlauncher["engram-launcher.js"]
-    designbuild["design/build.js, upstream.js, smoke.js<br/>design/mcp.js, inbox.js"]
+    designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/install.js, mcp.js, inbox.js"]
   end
   subgraph L4["Foundation"]
     direction LR
@@ -153,11 +154,14 @@ flowchart TB
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
-| `design/command.js` | Commands | `design build` and `design mcp`; loads the server only for the latter. | `design/build`, `design/mcp` |
-| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, and replaces the previous build once the new one works. | `design/smoke`, `design/upstream` |
-| `design/upstream.js` | Services | The gentle-shell pin and patches; fetches the release and reads its files. | none |
+| `design/command.js` | Commands | `design build`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/install`, `design/mcp` |
+| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
+| `design/patches.js` | Services | The text replacements that make the canvas and the skill describe this CLI instead of Pi. | none |
+| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `paths`, `version` |
+| `design/upstream.js` | Services | The gentle-shell pin; fetches the release and reads its files. | `design/rename` |
 | `design/mcp.js` | Services | The MCP server: both upstream tools, the inbox tool, and the canvas it owns. | `design/inbox`, `version` |
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
+| `design/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path. | none |
@@ -215,6 +219,8 @@ flowchart LR
   doctorcheck --> engram(["engram binary, local"])
   design([design build]) -- writes --> eng
   eng -.-> designmcp([design mcp])
+  eng -.-> designinstall([design install])
+  designinstall -- "skills, ~/.claude.json" --> agent
   designmcp -- "tools over stdio" --> agent(["Agent"])
   designmcp -- "canvas on loopback" --> browser(["Browser"])
   design -- "clones the pinned tag" --> shell(["gentle-shell repository"])

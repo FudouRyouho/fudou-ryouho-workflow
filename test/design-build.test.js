@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { renameFolder } from '../src/design/rename.js';
 import { fetchSource, PIN } from '../src/design/upstream.js';
 import { COMMENTS, DESIGN } from '../src/design/mcp.js';
 import { ENGINE, SERVER, sandbox } from './support/design-fixture.js';
@@ -19,7 +20,9 @@ check('design build makes a runnable copy of the pinned engine', {}, async (s) =
   assert.ok(s.text().includes(s.built()));
   const files = fs.readdirSync(s.built(), { recursive: true }).map((f) => f.replaceAll('\\', '/')).sort();
   assert.deepEqual(files, ['LICENSE', 'assets', 'assets/design-canvas', 'assets/design-canvas/canvas.js', 'assets/design-canvas/index.html',
-    'build.json', 'lib', 'lib/gentle-design.js', 'lib/server.js', 'package.json']);
+    'build.json', 'lib', 'lib/gentle-design.js', 'lib/server.js', 'package.json',
+    'skills', 'skills/gentle-design', 'skills/gentle-design/SKILL.md', 'skills/gentle-ui-design', 'skills/gentle-ui-design/SKILL.md',
+    'skills/gentle-ui-design/references', 'skills/gentle-ui-design/references/motion.md']);
   assert.deepEqual(JSON.parse(fs.readFileSync(s.built('build.json'), 'utf8')), { tag: 'v1.0.0', commit: s.pin.commit, patches: [] });
   assert.equal((await import(pathToFileURL(s.built('lib', 'gentle-design.js')))).LABEL, 'original label');
   assert.deepEqual(leftovers(s), []);
@@ -29,6 +32,18 @@ check('design build works again without the network once the pin is fetched', {}
   assert.equal(await s.run(['design', 'build']), 0, s.text());
   fs.renameSync(s.upstream, s.upstream + '-gone');
   assert.equal(await s.run(['design', 'build']), 0, s.text());
+});
+
+test('a folder still held by another program is renamed once it is free', () => {
+  const refuse = (code) => { throw Object.assign(new Error(code), { code }); };
+  const waits = [];
+  let calls = 0;
+  renameFolder('a', 'b', { rename: () => { if (++calls < 4) refuse('EPERM'); }, wait: (ms) => waits.push(ms) });
+  assert.deepEqual(waits, [50, 100, 200]);
+  calls = 0;
+  assert.throws(() => renameFolder('a', 'b', { rename: () => { calls++; refuse('EPERM'); }, wait() {} }), { code: 'EPERM' });
+  assert.equal(calls, 14);
+  assert.throws(() => renameFolder('a', 'b', { rename: () => refuse('ENOENT'), wait: () => assert.fail('no wait') }), { code: 'ENOENT' });
 });
 
 check('design build fetches again when the pin moves', {}, async (s) => {
@@ -142,6 +157,13 @@ test('design build works with the pinned gentle-shell', { skip: !process.env.FRW
   const s = sandbox();
   try {
     assert.equal(await s.run(['design', 'build'], { designPin: undefined, designPatches: undefined }), 0, s.text());
+    // Texts for Pi: its commands and session, outside comments. What only its own adapter uses stays.
+    const pi = /\/gentle:design|\bPi\b|codemode/;
+    const shown = [...fs.readdirSync(s.built('assets', 'design-canvas')).map((f) => 'assets/design-canvas/' + f), 'skills/gentle-design/SKILL.md'];
+    for (const file of shown) {
+      const lines = fs.readFileSync(s.built(file), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line));
+      assert.deepEqual(lines.filter((line) => pi.test(line)), [], file);
+    }
     // The MCP tools restate the parameters of the Pi tools; this notices when upstream changes them.
     const adapter = fetchSource({ root: path.join(s.data, 'design'), pin: PIN, log() {} }).read('extensions/gentle-design.ts').toString('utf8');
     for (const [name, tool] of [['DesignParams', DESIGN], ['DesignCommentsParams', COMMENTS]]) {
