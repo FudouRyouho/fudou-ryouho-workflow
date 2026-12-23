@@ -125,7 +125,7 @@ check('design refuses anything but build', {}, async (s) => {
   for (const args of [['design'], ['design', 'nope'], ['design', 'build', '--force']]) {
     s.out.length = 0;
     assert.equal(await s.run(args), 1);
-    assert.match(s.text(), /Usage: fudou-ryouho-workflow design build\|mcp/);
+    assert.match(s.text(), /Usage: fudou-ryouho-workflow design build\|/);
   }
   assert.ok(!fs.existsSync(s.data));
 });

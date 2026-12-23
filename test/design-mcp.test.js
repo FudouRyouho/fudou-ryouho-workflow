@@ -139,6 +139,6 @@ test('design mcp takes no options', async () => {
   const s = sandbox();
   try {
     assert.equal(await s.run(['design', 'mcp', '--port']), 1);
-    assert.match(s.text(), /Usage: fudou-ryouho-workflow design build\|mcp/);
+    assert.match(s.text(), /Usage: fudou-ryouho-workflow design build\|/);
   } finally { s.rm(); }
 });

@@ -1,8 +1,8 @@
 # Flow: design engine
 
 Command: `design`. Modules: `design/command.js`, `design/upstream.js`,
-`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/install.js`,
-`design/mcp.js`, `design/inbox.js`. Back to the
+`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/rename.js`,
+`design/check.js`, `design/install.js`, `design/mcp.js`, `design/inbox.js`. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: turn a pinned release of
@@ -95,9 +95,15 @@ sequenceDiagram
 
 ## Moving the pin
 
-Change the tag and the commit it points to (`git rev-parse <tag>^{commit}`),
+`design check` asks GitHub for the latest release. When there is a newer one, it
+reads it from a temporary clone and lists the design files that changed (engine,
+canvas, the two skills and the Pi adapter whose parameters the MCP tools
+restate), whether it would still build, and the patches that no longer match.
+Changes anywhere else in gentle-shell are not reported. It never moves the pin.
+
+To move it, change the tag and the commit it points to (`git rev-parse <tag>^{commit}`),
 then run the suite with the real release. It also checks that the tool
-parameters still match:
+parameters still match and that no text for Pi is left:
 
 ```sh
 FRW_DESIGN_UPSTREAM=1 node --test test/design-build.test.js

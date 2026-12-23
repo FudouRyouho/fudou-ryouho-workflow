@@ -10,7 +10,7 @@ export const ENTRY = 'lib/gentle-design.ts';
 
 // Release folder of everything that is copied, and its place in the build.
 // Skills are installed under the name they declare.
-const COPIED = {
+export const COPIED = {
   'assets/design-canvas/': 'assets/design-canvas/',
   'skills/design/': 'skills/gentle-design/',
   'skills/gentle-ui-design/': 'skills/gentle-ui-design/',
@@ -71,14 +71,26 @@ function compileEngine(source, patch, stripTypes) {
       return statement.slice(0, at) + specifier.replace(/\.ts$/, '.js') + statement.slice(at + specifier.length);
     }));
   }
-  return new Map([...output].map(([file, code]) => [file.replace(/\.ts$/, '.js'), code]));
+  return output;
+}
+
+/** The TypeScript files the engine is made of; fails when it could not be built. */
+export function engineSources(source, stripTypes) {
+  if (!source.files.has(ENTRY)) throw new Error(`there is no ${ENTRY}.`);
+  return new Set(compileEngine(source, patcher([]), stripTypes).keys());
+}
+
+export function requireStripTypes(stripTypes = nodeModule.stripTypeScriptTypes) {
+  if (typeof stripTypes !== 'function') throw new Error(`This command needs Node 22.13 or later; this is ${process.version}.`);
+  return (code) => withoutExperimentalWarning(() => stripTypes(code));
 }
 
 function writeBuild({ stage, source, pin, patches, stripTypes }) {
   for (const file of REQUIRED) if (!source.files.has(file)) throw new Error(`${pin.tag} has no ${file}. Nothing was built.`);
   const patch = patcher(patches);
-  const files = compileEngine(source, patch, stripTypes);
-  for (const file of source.files) {
+  const engine = compileEngine(source, patch, stripTypes);
+  const files = new Map([...engine].map(([file, code]) => [file.replace(/\.ts$/, '.js'), code]));
+  for (const file of source.files.keys()) {
     const folder = Object.keys(COPIED).find((prefix) => file.startsWith(prefix));
     if (!folder) continue;
     const content = source.read(file);
@@ -111,14 +123,14 @@ function replaceBuild(stage, current) {
   fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
 }
 
-export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes = nodeModule.stripTypeScriptTypes }) {
-  if (typeof stripTypes !== 'function') throw new Error(`design build needs Node 22.13 or later; this is ${process.version}.`);
+export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes }) {
+  const strip = requireStripTypes(stripTypes);
   const root = path.join(dir, 'design');
   fs.mkdirSync(root, { recursive: true });
   const source = fetchSource({ root, pin, log });
   const stage = fs.mkdtempSync(path.join(root, 'build-'));
   try {
-    withoutExperimentalWarning(() => writeBuild({ stage, source, pin, patches, stripTypes }));
+    writeBuild({ stage, source, pin, patches, stripTypes: strip });
     await smokeTest(stage);
     const current = path.join(root, 'current');
     replaceBuild(stage, current);

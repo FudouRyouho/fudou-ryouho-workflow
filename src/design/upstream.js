@@ -28,23 +28,42 @@ function tagCommit(repo, tag) {
   }
 }
 
-/**
- * The pinned release as a bare clone in `root`, fetched only when it is not
- * there yet. Files are read from the commit, so there is no working copy that
- * could be edited or have its line endings converted.
- */
+// Files are read from the commit, so there is no working copy that could be
+// edited or have its line endings converted. `files` maps each path to its
+// content id, which tells two releases apart without reading them.
+function openRepo(repo, commit) {
+  const entries = git(['--git-dir', repo, 'ls-tree', '-r', '-z', commit], 'utf8').split('\0').filter(Boolean);
+  const files = new Map(entries.map((entry) => {
+    const [meta, file] = entry.split('\t');
+    return [file, meta.split(' ')[2]];
+  }));
+  return { commit, files, read: (file) => git(['--git-dir', repo, 'cat-file', 'blob', `${commit}:${file}`]) };
+}
+
+function clone({ url, tag, into }) {
+  try {
+    git(['clone', '--quiet', '--bare', '--depth', '1', '--branch', tag, url, into], 'utf8');
+  } catch (error) {
+    throw new Error(`Could not fetch ${tag} from ${url}: ${reason(error)}`);
+  }
+  return tagCommit(into, tag);
+}
+
+/** Any release as a bare clone in the empty folder `into`; nothing vouches for its commit. */
+export function downloadRelease({ url, tag, into }) {
+  const commit = clone({ url, tag, into });
+  if (!commit) throw new Error(`${tag} of ${url} is not a tag.`);
+  return openRepo(into, commit);
+}
+
+/** The pinned release as a bare clone in `root`, fetched only when it is not there yet. */
 export function fetchSource({ root, pin, log }) {
   const repo = path.join(root, 'source.git');
   if (tagCommit(repo, pin.tag) !== pin.commit) {
     log(`Fetching ${pin.tag} from ${pin.url}`);
     const incoming = fs.mkdtempSync(path.join(root, 'fetch-'));
     try {
-      try {
-        git(['clone', '--quiet', '--bare', '--depth', '1', '--branch', pin.tag, pin.url, incoming], 'utf8');
-      } catch (error) {
-        throw new Error(`Could not fetch ${pin.tag} from ${pin.url}: ${reason(error)}`);
-      }
-      const commit = tagCommit(incoming, pin.tag);
+      const commit = clone({ url: pin.url, tag: pin.tag, into: incoming });
       if (commit !== pin.commit) {
         throw new Error(`${pin.tag} of ${pin.url} points to ${commit ?? 'no tagged commit'}, not to the pinned ${pin.commit}. Nothing was built.`);
       }
@@ -52,6 +71,5 @@ export function fetchSource({ root, pin, log }) {
       renameFolder(incoming, repo);
     } finally { fs.rmSync(incoming, { recursive: true, force: true, maxRetries: 5 }); }
   }
-  const files = new Set(git(['--git-dir', repo, 'ls-tree', '-r', '-z', '--name-only', pin.commit], 'utf8').split('\0').filter(Boolean));
-  return { files, read: (file) => git(['--git-dir', repo, 'cat-file', 'blob', `${pin.commit}:${file}`]) };
+  return openRepo(repo, pin.commit);
 }

@@ -45,6 +45,7 @@ Usage:
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync | --json]  check only: new release, local Unison; --sync then syncs
   fudou-ryouho-workflow design build  Fetch the pinned gentle-shell release and build its design engine
+  fudou-ryouho-workflow design check  Say what the latest gentle-shell release changes in the design; changes nothing
   fudou-ryouho-workflow design install|uninstall [--dry-run]  Add or remove the design skills and server in Claude Code
   fudou-ryouho-workflow design mcp  Serve the design tools and canvas to an agent over stdio (started by the agent)
 
