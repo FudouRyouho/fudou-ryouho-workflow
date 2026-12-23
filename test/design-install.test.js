@@ -108,6 +108,43 @@ test('design install never touches files or a server that are not its own', asyn
   assert.ok(fs.existsSync(s.skill('gentle-ui-design/SKILL.md')));
 });
 
+// Claude Code writes its settings whenever it wants: here, while the backup is made.
+async function changedMeanwhile(s, args, file, content) {
+  const real = fs.writeFileSync;
+  fs.writeFileSync = (target, ...rest) => {
+    real(target, ...rest);
+    if (String(target).endsWith('.bak')) real(file, content);
+  };
+  try { return await s.run(args); } finally { fs.writeFileSync = real; }
+}
+
+test('design install and uninstall keep a change made to the settings meanwhile', async () => {
+  const s = await ready();
+  const theirs = '{"numStartups":2}\n';
+  s.write(s.settings, '{"numStartups":1}\n');
+  assert.equal(await changedMeanwhile(s, ['design', 'install'], s.settings, theirs), 1, s.text());
+  assert.match(s.text(), /\.claude\.json changed meanwhile\. Nothing was changed/);
+  assert.equal(s.read(s.settings), theirs);
+  assert.equal(fs.existsSync(s.skills), false);
+
+  assert.equal(await s.run(['design', 'install']), 0, s.text());
+  const later = JSON.stringify({ ...s.config(), numStartups: 3 });
+  assert.equal(await changedMeanwhile(s, ['design', 'uninstall'], s.settings, later), 1, s.text());
+  assert.equal(s.read(s.settings), later);
+  assert.ok(NAMES.every((name) => fs.existsSync(s.skill(name))));
+});
+
+test('design install keeps a change made to a skill meanwhile', async () => {
+  const s = await ready();
+  assert.equal(await s.run(['design', 'install']), 0, s.text());
+  const file = s.skill(NAMES[0]);
+  fs.appendFileSync(file, 'old\n');
+  const settings = s.read(s.settings);
+  assert.equal(await changedMeanwhile(s, ['design', 'install'], file, 'theirs'), 1, s.text());
+  assert.equal(s.read(file), 'theirs');
+  assert.equal(s.read(s.settings), settings);
+});
+
 test('design install refuses settings it cannot read, before writing anything', async () => {
   const s = await ready();
   s.write(s.settings, '{ broken');

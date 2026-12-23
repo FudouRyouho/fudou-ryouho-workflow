@@ -39,22 +39,22 @@ function skillRows(build, skills) {
         const file = path.join(to, name);
         const before = read(file);
         const after = `${read(path.join(from, name)).trimEnd()}\n\n${MARK}\n`;
-        return { file, after, status: before === null ? 'created' : before === after ? 'unchanged' : 'updated' };
+        return { file, before, after, status: before === null ? 'created' : before === after ? 'unchanged' : 'updated' };
       }),
-      ...[...own].filter((name) => !names.includes(name)).map((name) => ({ file: path.join(to, name), status: 'removed' })),
+      ...[...own].filter((name) => !names.includes(name)).map((name) => path.join(to, name)).map((file) => ({ file, before: read(file), status: 'removed' })),
     ];
   });
 }
 
 function readSettings(file) {
   const text = read(file);
-  if (text === null) return { data: {}, exists: false };
+  if (text === null) return { data: {}, before: null };
   let data;
   try { data = JSON.parse(text); } catch { /* Reported below. */ }
   if (!isObject(data) || ('mcpServers' in data && !isObject(data.mcpServers))) {
     throw new Error(`${file} is not valid Claude Code configuration. Nothing was changed.`);
   }
-  return { data, exists: true };
+  return { data, before: text };
 }
 
 // This CLI's server, from this or another copy of it, however it was registered.
@@ -67,7 +67,7 @@ const serialize = (data) => JSON.stringify(data, null, 2) + '\n';
 
 function registration({ dir, home, env }) {
   const file = settingsFile({ home, env });
-  const { data, exists } = readSettings(file);
+  const { data, before } = readSettings(file);
   const entry = data.mcpServers?.[SERVER];
   if (entry !== undefined && !isOurs(entry)) return { file, status: 'skipped' };
   const variables = { ...entry?.env };
@@ -76,16 +76,16 @@ function registration({ dir, home, env }) {
   else variables.FUDOU_RYOUHO_WORKFLOW_HOME = dir;
   const wanted = { ...entry, type: 'stdio', command: process.execPath, args: [BIN, 'design', 'mcp'], env: variables };
   if (isDeepStrictEqual(entry, wanted)) return { file, status: 'unchanged' };
-  return { file, status: exists ? 'updated' : 'created', after: serialize({ ...data, mcpServers: { ...data.mcpServers, [SERVER]: wanted } }) };
+  return { file, before, status: before === null ? 'created' : 'updated', after: serialize({ ...data, mcpServers: { ...data.mcpServers, [SERVER]: wanted } }) };
 }
 
 function removal({ home, env }) {
   const file = settingsFile({ home, env });
-  const { data } = readSettings(file);
+  const { data, before } = readSettings(file);
   if (!isOurs(data.mcpServers?.[SERVER])) return [];
   const { [SERVER]: _, ...mcpServers } = data.mcpServers;
   // Settings stay, so this is a removal from the file and not of the file.
-  return [{ file, status: 'removed', after: serialize({ ...data, mcpServers }) }];
+  return [{ file, before, status: 'removed', after: serialize({ ...data, mcpServers }) }];
 }
 
 // Only empty folders go: whatever else the user put there stays.
@@ -105,6 +105,12 @@ function apply(rows, { dir, home, env, dryRun }) {
     const keep = resolveKeep(loadConfig(dir) ?? {});
     const existing = changed.map((row) => row.file).filter((file) => fs.existsSync(file));
     if (existing.length) createSnapshot({ dir, files: existing, cliVersion: cliVersion() });
+    // Claude Code can write its settings at any time: they go first, right after
+    // the check, and nothing is written over a file that is not what was planned.
+    const settings = settingsFile({ home, env });
+    changed.sort((a, b) => (b.file === settings) - (a.file === settings));
+    const moved = changed.find((row) => read(row.file) !== row.before);
+    if (moved) throw new Error(`${moved.file} changed meanwhile. Nothing was changed; run the command again.`);
     for (const row of changed) {
       if (row.after === undefined) {
         fs.rmSync(row.file);
@@ -129,7 +135,7 @@ export function installDesign(options) {
 function removalRows(options) {
   const skills = skillsDir(options);
   return [
-    ...SKILLS.flatMap((skill) => ownFiles(path.join(skills, skill)).map((name) => ({ file: path.join(skills, skill, name), status: 'removed' }))),
+    ...SKILLS.flatMap((skill) => ownFiles(path.join(skills, skill)).map((name) => path.join(skills, skill, name)).map((file) => ({ file, before: read(file), status: 'removed' }))),
     ...removal(options),
   ];
 }
