@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { loadConfig, configPath, validateSetting } from './config.js';
 import { inspectAgents } from './engram-agents.js';
+import { inspectGuard, applyGuard } from './engram-guard.js';
 import { remoteArgs, probeRemote } from './engram-launcher.js';
 import { checkProjects } from './engram-projects.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -36,14 +37,14 @@ async function choose(rows, {ui, ask}) {
 
 async function repair(rows, inspect, config, io) {
   const {dir,ui,log,ask} = io;
-  const candidates = rows.filter(r => r.after);
+  const candidates = rows.filter(r => r.after || r.changes);
   if (!candidates.length) { log('No repairs available.'); return; }
   const names = await choose(candidates,io);
   if (!names?.length) { log('Cancelled.'); return; }
   const selected = candidates.filter(r => names.includes(r.name));
   if (selected.length !== names.length) throw new Error('Select only listed agents, once each.');
   const plan = selected.map(r => r.detail + ': ' + r.file).join('\n') +
-    '\nUse launcher: ' + launcher + '\nBack up original files under ' + path.join(dir,'backups');
+    (selected.some(r => r.after) ? '\nUse launcher: ' + launcher : '') + '\nBack up original files under ' + path.join(dir,'backups');
   log(plan);
   const approved = ui ? await ui.confirm({message:plan + '\nApply?',initialValue:false}) :
     (await ask('Apply these changes? Type yes to confirm: '))?.trim() === 'yes';
@@ -55,11 +56,14 @@ async function repair(rows, inspect, config, io) {
       selected.some(row => !current.some(other => isDeepStrictEqual(row,other)))) {
     throw new Error('Configuration changed. Run doctor again.');
   }
-  const snapshot = createSnapshot({dir,files:selected.map(r=>r.file),cliVersion:cliVersion()});
+  const files = selected.flatMap(r => r.changes ? r.changes.filter(c => c.before !== null).map(c => c.file) : [r.file]);
+  const snapshot = createSnapshot({dir,files,cliVersion:cliVersion()});
   log('Backup: ' + snapshot.id);
   const touched = [];
+  const undo = [];
   try {
-    for (const row of selected) {
+    for (const row of selected.filter(r => r.changes)) undo.push(applyGuard(row,io));
+    for (const row of selected.filter(r => r.after)) {
       const stat = fs.lstatSync(row.file);
       if (!stat.isFile() || stat.nlink !== 1 || fs.readFileSync(row.file,'utf8') !== row.before) {
         throw new Error('Configuration changed.');
@@ -69,11 +73,16 @@ async function repair(rows, inspect, config, io) {
     }
     const checked = inspect();
     for (const row of selected) {
+      if (row.changes) {
+        if (checked.some(r => r.name === row.name && r.changes)) throw new Error('Verification failed.');
+        log(row.name + ': installed. Restart agents and terminals so they pick it up.');
+        continue;
+      }
       if (!checked.some(r => r.name === row.name && r.status === 'ok')) throw new Error('Verification failed.');
       log(row.name + ': launcher configured. Restart agent to verify runtime.');
     }
   } catch {
-    let restored = true;
+    let restored = undo.reverse().map(revert => revert()).every(Boolean);
     for (const row of touched.reverse()) {
       try {
         if (!fs.lstatSync(row.file).isFile()) throw new Error();
@@ -133,17 +142,18 @@ export function diagnose(config, io, {flag,selector} = {}) {
     const result = spawnSync(name,args,{env,encoding:'utf8',timeout:3000,windowsHide:true});
     return {name,available:result.status === 0};
   });
-  return {tools,agents,projects};
+  const guard = inspectGuard(io);
+  return {tools,agents,projects,guard};
 }
 
 // Only what a reader needs: the agent rows also hold the files' contents.
 const plain = rows => rows.map(({name,status,detail}) => ({name,status,detail}));
 
-function printReport({tools,agents,projects}, scoped, log) {
+function printReport({tools,agents,projects,guard}, scoped, log) {
   log('Engram — remote');
   log('Global');
   for (const tool of tools) log('  ' + tool.name + ': ' + (tool.available ? 'ok' : 'issue (not available)'));
-  for (const row of agents) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
+  for (const row of [...agents,...guard]) log('  ' + row.name + ': ' + row.status + ' — ' + row.detail);
   if (!scoped) return;
   if (projects) {
     log('Projects');
@@ -155,6 +165,7 @@ function printReport({tools,agents,projects}, scoped, log) {
 
 export async function doctor(args, io) {
   const {dir,env,home,log,cwd = process.cwd(),json} = io;
+  io = {...io, platform: io.platform ?? process.platform};
   const parsed = parse(args);
   if (json && parsed.flag === '--fix') throw new Error('--json cannot be combined with --fix.');
   const config = loadConfig(dir);
@@ -173,16 +184,16 @@ export async function doctor(args, io) {
   }
   remoteArgs(config,'validation');
   if (!fs.existsSync(launcher)) throw new Error('Missing packaged launcher; reinstall FRW.');
-  const inspect = () => inspectAgents({home,env,config,desired:launcherSetting(dir)});
+  const inspect = () => [...inspectAgents({home,env,config,desired:launcherSetting(dir)}), ...inspectGuard(io)];
   const report = diagnose(config,io,parsed);
   if (json) {
     const remote = parsed.flag === '--remote' ? await checkRemote(config,{cwd,env}) : null;
-    log(jsonResult(0,{configured:true,tools:report.tools,agents:plain(report.agents),projects:report.projects && plain(report.projects),remote}));
+    log(jsonResult(0,{configured:true,tools:report.tools,agents:plain(report.agents),guard:plain(report.guard),projects:report.projects && plain(report.projects),remote}));
     return 0;
   }
   printReport(report,args.length > 0,log);
   if (parsed.flag === '--remote') printRemote(await checkRemote(config,{cwd,env}),log);
   else log('Remote checks: skipped');
-  if (parsed.flag === '--fix') await repair(report.agents,inspect,config,io);
+  if (parsed.flag === '--fix') await repair([...report.agents,...report.guard],inspect,config,io);
   return 0;
 }

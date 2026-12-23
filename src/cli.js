@@ -1,5 +1,7 @@
 import { projectCommand } from './projects.js';
 import { doctor } from './doctor.js';
+import { engramCommand } from './engram-save.js';
+import { removeGuard } from './engram-guard.js';
 import { runStatus } from './status.js';
 import { runFlow } from './flow.js';
 import fs from 'node:fs';
@@ -45,6 +47,7 @@ Usage:
   fudou-ryouho-workflow backup list
   fudou-ryouho-workflow restore <snapshot-id>|--latest [--dry-run]
   fudou-ryouho-workflow upgrade [--sync | --json]  check only: new release, local Unison; --sync then syncs
+  fudou-ryouho-workflow engram save <file> --title <title> [--topic <key>] [--type <type>]  Save a whole file to the hub memory
   fudou-ryouho-workflow design build  Fetch the pinned gentle-shell release and build its design engine
   fudou-ryouho-workflow design check [--json]  Say what the latest gentle-shell release changes in the design; never moves the pin or what is installed
   fudou-ryouho-workflow design install|uninstall [--dry-run]  Add or remove the design skills and server in Claude Code
@@ -127,6 +130,7 @@ export async function main(argv, io = {}) {
       return await runMenu({ ui, run, dir, home, env });
     }
     if (cmd === 'doctor') return await doctor(rest.filter((a) => a !== '--json'), { ...io, dir, home, env, log, ask, json: rest.includes('--json') });
+    if (cmd === 'engram') return await engramCommand(rest, { ...io, dir, env, log });
     if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
     if (cmd === 'flow') {
       const args = rest.filter((a) => a !== '--json');
@@ -155,6 +159,7 @@ export async function main(argv, io = {}) {
       const targets = opts.targets.length ? opts.targets : config?.targets;
       if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
       report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version }), opts.dryRun);
+      report(log, removeGuard({ config, dir, home, env, platform, run: io.run, dryRun: opts.dryRun }), opts.dryRun);
       if (opts.purge) {
         const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);

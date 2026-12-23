@@ -46,6 +46,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
 | `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
+| `engram` | `engram-save.js` | `engram save`: stores a whole file in the hub memory. |
 
 ```mermaid
 flowchart LR
@@ -80,6 +81,7 @@ flowchart LR
   projectsjs -- "project status" --> statusjs
   projectsjs -- "project flow" --> flowjs
   doctor --> doctorjs["doctor.js"]
+  cli --> engramsave([engram save]) --> engramsavejs["engram-save.js"]
 ```
 
 ## 2. Layers and modules
@@ -89,6 +91,7 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
+`engram-guard.js` uses `markers.js` and `backup.js`,
 and the `design/` modules only use each other, `version.js`, the config, path,
 target and backup modules for `design install`, and `release.js` for `design check`.
 
@@ -108,6 +111,7 @@ flowchart TB
     configcmd["config-cmd.js"]
     upgradejs["upgrade.js"]
     doctorjs["doctor.js"]
+    engramsavejs["engram-save.js"]
     projectsjs["projects.js"]
     statusjs["status.js"]
     flowjs["flow.js"]
@@ -125,6 +129,7 @@ flowchart TB
     statusunison["status-unison.js"]
     engramagents["engram-agents.js"]
     engramlauncher["engram-launcher.js"]
+    engramguard["engram-guard.js"]
     designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/check.js, install.js, mcp.js, inbox.js, folders.js"]
   end
   subgraph L4["Foundation"]
@@ -151,7 +156,8 @@ flowchart TB
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
-| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
+| `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-guard`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
+| `engram-save.js` | Commands | `engram save`: sends a file to the hub memory through the remote MCP. | `config`, `engram-launcher` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
@@ -173,6 +179,7 @@ flowchart TB
 | `status-git.js` | Services | PC to Hub to GitHub comparison. | `status-common` |
 | `status-unison.js` | Services | Manifest comparison and read-only Unison preview. | `status-common` |
 | `engram-agents.js` | Services | Inspects and plans the Engram entry in agent config files. | none |
+| `engram-guard.js` | Services | Checks, installs and removes the block on the local engram CLI, its deny rules and agent rules. | `atomic-write`, `backup`, `markers`, `version` |
 | `registry.js` | Services | Reads and writes `projects.json`; inspects checkouts; selects a project by name or path. | `atomic-write`, `status-common` |
 | `engram-projects.js` | Services | Local identity check of one project or every registered one. | `registry`, `engram-launcher` |
 | `engram-launcher.js` | Services | Identity resolution, remote arguments, probe, and the launcher process. | `config`, `ssh-options` |

@@ -29,18 +29,18 @@ export function remoteArgs(config, project) {
   return [...SSH_BASE,host,command];
 }
 
-// One read-only MCP request. Never log remote output or create a session.
-export function readProject(args, cwd, env, start = spawn) {
+// One MCP tool call over SSH. Never log remote output or create a session.
+export function callRemote(args, name, params, cwd, env, start = spawn) {
   return new Promise((resolve, reject) => {
     const child = start('ssh', args, { env, windowsHide:true, stdio:['pipe','pipe','ignore'] });
     const timer = setTimeout(() => finish(), 15000);
     let buffer = '', initialized = false, done = false;
-    function finish(project) {
+    function finish(data) {
       if (done) return;
       done = true;
       clearTimeout(timer);
       child.kill();
-      if (project) resolve(project);
+      if (data) resolve(data);
       else reject(new Error('Remote MCP verification unavailable.'));
     }
     function send(message) {
@@ -64,16 +64,21 @@ export function readProject(args, cwd, env, start = spawn) {
           if (id === 1 && !initialized && result?.protocolVersion) {
             initialized = true;
             send({method:'notifications/initialized'});
-            send({id:2,method:'tools/call',params:{name:'mem_current_project',arguments:{cwd}}});
+            send({id:2,method:'tools/call',params:{name,arguments:params}});
           } else if (id === 2 && initialized) {
-            const data = JSON.parse(result.content[0].text);
-            return finish(data.project_source === 'process_override' ? data.project : undefined);
+            return finish(JSON.parse(result.content[0].text));
           }
         }
       } catch { finish(); }
     });
     send({id:1,method:'initialize',params:{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'frw',version:'1'}}});
   });
+}
+
+export async function readProject(args, cwd, env, start = spawn) {
+  const data = await callRemote(args, 'mem_current_project', {cwd}, cwd, env, start);
+  if (data.project_source !== 'process_override') throw new Error('Remote MCP verification unavailable.');
+  return data.project;
 }
 
 export async function probeRemote(config, cwd, env = process.env, run = spawnSync, call = readProject) {

@@ -28,12 +28,11 @@ test('disabled Codex MCP is never offered for repair or backed up', async t => {
   fs.mkdirSync(path.dirname(target));
   const original = '[mcp_servers.engram]\nenabled = false\ncommand = "engram"\nargs = ["mcp"]\n';
   fs.writeFileSync(target, original);
-  const answers = ['codex', 'yes'];
-  const result = await run(['doctor', 'engram', '--fix'], answers);
+  // Only the local-store guard is left to offer; choose nothing.
+  const result = await run(['doctor', 'engram', '--fix'], ['']);
   assert.equal(result.code, 0, result.text);
   assert.match(result.text, /codex: skipped.*disabled/i);
-  assert.match(result.text, /No repairs available/);
-  assert.equal(answers.length, 2);
+  assert.match(result.text, /Cancelled/);
   assert.equal(fs.readFileSync(target, 'utf8'), original);
   assert.equal(fs.existsSync(path.join(home, 'backups')), false);
 });
@@ -58,7 +57,9 @@ test('selective repair, cancellation, no-op and restore', async t => {
   assert.equal(fs.readFileSync(claude,'utf8'),'{"other":42}');
   await run(fix,['claude','yes']);
   assert.equal(JSON.parse(fs.readFileSync(claude)).other,42);
-  assert.match((await run(fix)).text,/no repairs/i);
+  // Both launchers are done; only the local-store guard is still offered.
+  const done=(await run(fix,[''])).text;
+  assert.match(done,/codex: ok[\s\S]*claude: ok[\s\S]*Cancelled/);
   const snapshots=fs.readdirSync(path.join(home,'backups')).sort();
   assert.equal(snapshots.length,2);
   assert.equal((await run(['restore',snapshots[0]])).code,0);

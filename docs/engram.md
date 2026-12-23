@@ -87,3 +87,28 @@ The entry references the installed FRW package and its configuration by
 absolute path. Before removing or relocating FRW, restore or manually
 remove the managed entries. Turning the mode off does not remove them.
 An uninstall of Markdown rules does not uninstall MCP integrations.
+
+## Memories stay on the hub
+
+The `engram` command on the PC ignores `ENGRAM_URL`: `engram save` or `engram
+search` use a second store in `~/.engram`. In remote mode, `doctor engram`
+reports it (`local-store` and `guard`) and `doctor engram --fix` installs, after
+a preview:
+
+- a block: `ENGRAM_DATA_DIR` points at the file `engram-local-disabled.txt` in
+  your home folder, so the local CLI fails instead of writing. Windows sets the
+  user variable; other systems print the `export` line for your shell profile;
+- deny rules and the same variable in Claude Code's `settings.json`;
+- an "Engram is remote only" section in the Claude and Codex instructions.
+
+Restart agents and terminals afterwards. The old local store is never deleted.
+`uninstall` removes the block, the rules and the section.
+
+To store a whole file in the hub memory without copying it into a message:
+
+```
+fudou-ryouho-workflow engram save <file> --title <title> [--topic <key>] [--type <type>]
+```
+
+The project is the one of the current checkout. Files over 50000 characters are
+refused.

@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/cli.js';
+
+const remote = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
+
+function fixture(t, { platform = 'win32', engram = remote } = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'frw guard '));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(home, 'config.json'),
+    JSON.stringify({ values: { host: 'user@host', hubHome: '/home/user' }, targets: [], engram }));
+  for (const dir of ['.claude', '.codex', '.engram']) fs.mkdirSync(path.join(home, dir));
+  const settings = path.join(home, '.claude', 'settings.json');
+  fs.writeFileSync(settings, JSON.stringify({ model: 'x', env: { KEEP: '1' }, permissions: { deny: ['Read(.env)'] } }));
+  const rules = path.join(home, '.claude', 'CLAUDE.md');
+  fs.writeFileSync(rules, '# Mine\n');
+  // Stands in for PowerShell: the user environment variable is never the real one.
+  const user = {};
+  const run = (command, args, options) => {
+    if (command !== 'powershell') return { status: 1, stdout: '' };
+    const script = args.at(-1);
+    if (script.includes('SetEnvironmentVariable')) user.value = options.env.FRW_VALUE || undefined;
+    return { status: 0, stdout: user.value ?? '' };
+  };
+  const cli = async (argv, answers = []) => {
+    const logs = [];
+    const code = await main(argv, { home, platform, run, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' },
+      log: (s) => logs.push(s), ask: async () => answers.shift(), interactive: false });
+    return { code, text: logs.join('\n') };
+  };
+  return { home, settings, rules, user, cli };
+}
+
+test('doctor reports the open local store and writes nothing', async (t) => {
+  const { home, settings, rules, user, cli } = fixture(t);
+  const before = [fs.readFileSync(settings, 'utf8'), fs.readFileSync(rules, 'utf8')];
+  const { code, text } = await cli(['doctor', 'engram']);
+  assert.equal(code, 0, text);
+  assert.match(text, /local-store: issue — .*can write/);
+  assert.match(text, /guard: issue — Missing: .*ENGRAM_DATA_DIR.*deny rules.*Claude rules.*Codex rules/);
+  assert.deepEqual([fs.readFileSync(settings, 'utf8'), fs.readFileSync(rules, 'utf8')], before);
+  assert.equal(user.value, undefined);
+  assert.equal(fs.existsSync(path.join(home, 'engram-local-disabled.txt')), false);
+});
+
+test('--fix installs the guard once, keeping the rest of the files; uninstall removes it', async (t) => {
+  const { home, settings, rules, user, cli } = fixture(t);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'no']);
+  assert.equal(user.value, undefined);
+
+  const fixed = await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  assert.equal(fixed.code, 0, fixed.text);
+  const blocker = path.join(home, 'engram-local-disabled.txt');
+  assert.equal(user.value, blocker);
+  assert.ok(fs.statSync(blocker).isFile());
+  const data = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.deepEqual({ model: data.model, keep: data.env.KEEP, dir: data.env.ENGRAM_DATA_DIR }, { model: 'x', keep: '1', dir: blocker });
+  for (const rule of ['Read(.env)', 'Bash(engram save:*)', 'PowerShell(engram search:*)']) assert.ok(data.permissions.deny.includes(rule), rule);
+  assert.match(fs.readFileSync(rules, 'utf8'), /^# Mine\n[\s\S]*fudou-ryouho-workflow:engram-remote[\s\S]*engram save <file>/);
+  assert.match(fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8'), /fudou-ryouho-workflow:engram-remote/);
+
+  const again = await cli(['doctor', 'engram', '--fix']);
+  assert.match(again.text, /guard: ok/);
+  assert.match(again.text, /local-store: ok/);
+
+  const removed = await cli(['uninstall', '--file', rules]);
+  assert.equal(removed.code, 0, removed.text);
+  assert.equal(user.value, undefined);
+  assert.equal(fs.existsSync(blocker), false);
+  const after = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.deepEqual(after.permissions.deny, ['Read(.env)']);
+  assert.deepEqual(after.env, { KEEP: '1' });
+  assert.equal(fs.readFileSync(rules, 'utf8'), '# Mine\n');
+});
+
+test('doctor reports a local store written after the block', async (t) => {
+  const { home, cli } = fixture(t);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const db = path.join(home, '.engram', 'engram.db');
+  fs.writeFileSync(db, 'x');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(db, later, later);
+  assert.match((await cli(['doctor', 'engram'])).text, /local-store: issue — .*written after the block/);
+});
+
+test('outside Windows the export line is printed instead of setting a variable', async (t) => {
+  const { home, user, cli } = fixture(t, { platform: 'linux' });
+  const { text } = await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  assert.ok(text.includes('export ENGRAM_DATA_DIR="' + path.join(home, 'engram-local-disabled.txt') + '"'), text);
+  assert.equal(user.value, undefined);
+});
+
+test('engram save refuses bad arguments and oversized files before any connection', async (t) => {
+  const { home, cli } = fixture(t);
+  const file = path.join(home, 'big.md');
+  fs.writeFileSync(file, 'a'.repeat(50001));
+  assert.match((await cli(['engram', 'save', file])).text, /Usage: .*engram save <file> --title/);
+  const big = await cli(['engram', 'save', file, '--title', 't']);
+  assert.equal(big.code, 1);
+  assert.match(big.text, /50000/);
+});
+
+test('engram save sends the file to the project of the checkout and requires confirmation', async (t) => {
+  const { home } = fixture(t);
+  const file = path.join(home, 'doc.md');
+  fs.writeFileSync(file, '# Doc\n"quotes" $(not run)\n');
+  const calls = [];
+  let answer = { id: 7, project: 'demo' };
+  const save = async () => {
+    const logs = [];
+    const code = await main(['engram', 'save', file, '--title', 'My "doc"', '--topic', 'odd/demo/tasks'], {
+      home, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' }, log: (s) => logs.push(s), interactive: false,
+      identity: () => 'demo', callRemote: async (...args) => { calls.push(args); return answer; },
+    });
+    return { code, text: logs.join('\n') };
+  };
+  assert.deepEqual(await save(), { code: 0, text: 'Saved to the hub: #7 "My "doc"" in demo' });
+  const [ssh, tool, params] = calls[0];
+  assert.match(ssh.at(-1), /mcp --tools=agent --project demo$/);
+  assert.equal(tool, 'mem_save');
+  assert.deepEqual(params, { title: 'My "doc"', topic_key: 'odd/demo/tasks', content: '# Doc\n"quotes" $(not run)\n', capture_prompt: false });
+  answer = { id: 8, project: 'other' };
+  const refused = await save();
+  assert.equal(refused.code, 1);
+  assert.match(refused.text, /did not confirm/);
+});
