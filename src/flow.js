@@ -80,8 +80,11 @@ export function runFlow(args, io) {
   let code = 0;
 
   if (options.dryRun) {
-    result.commands = ['git ' + push.join(' ')];
-    if (publish) result.commands.push(`ssh ${config.host} "git -C ${repo} push github ${quote(ref + ':' + ref)}"`);
+    // POSIX shell form of exactly what would run.
+    result.commands = [`GIT_SSH_COMMAND=${quote(pushEnv(env).GIT_SSH_COMMAND)} git push origin ${quote(ref + ':' + ref)}`];
+    if (publish) {
+      result.commands.push(`ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${publishScript({ repo, ref })}EOF`);
+    }
   } else {
     result.hub = 'pushed';
     result.github = 'not requested';

@@ -25,7 +25,8 @@ flowchart TD
 
 - Never forces and never deletes a branch.
 - Uncommitted changes are listed and do not block: only commits travel.
-- `--dry-run` prints the commands and runs none. `--path` selects a checkout.
+- `--dry-run` runs nothing and prints what would run in POSIX shell form,
+  including the script sent to the hub. `--path` selects a checkout.
 - `--json` uses the [envelope](../json.md).
 - Both transports use the isolated ssh options: no agent, no shared connection.
 - The command does not decide whether publishing is authorized.

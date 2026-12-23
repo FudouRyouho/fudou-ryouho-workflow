@@ -120,13 +120,23 @@ test('a GitHub failure is a partial result that keeps the hub push', async t => 
 });
 
 test('dry run prints the exact commands and runs none', async t => {
-  const { hub, calls, run, tip } = fixture(t);
-  const result = await run('publish', '--dry-run');
+  const f = fixture(t);
+  // A branch name that a shell would expand if it were printed unquoted.
+  f.local('switch', '-qc', 'feat/$x;y');
+  const result = await f.run('publish', '--dry-run', '--json');
   assert.equal(result.code, 0, result.output);
-  assert.match(result.output, /git push origin refs\/heads\/feat\/x:refs\/heads\/feat\/x/);
-  assert.match(result.output, /push github 'refs\/heads\/feat\/x:refs\/heads\/feat\/x'/);
-  assert.deepEqual(calls, []);
-  assert.equal(tip(hub), null);
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.tip(f.hub, 'refs/heads/feat/$x;y'), null);
+  const [push, publish] = JSON.parse(result.output).data.commands;
+  assert.match(push, /^GIT_SSH_COMMAND='ssh .*IdentityAgent=none' git push origin 'refs\/heads\/feat\/\$x;y:refs\/heads\/feat\/\$x;y'$/);
+
+  // What was previewed is, byte for byte, what a real run sends to the hub.
+  let sent;
+  const transport = f.io.flowSSH;
+  f.io.flowSSH = (host, script) => { sent = script; return transport(host, script); };
+  assert.equal(await main(['flow', 'publish'], { ...f.io, log() {} }), 0);
+  assert.match(publish, /^ssh .*IdentityAgent=none -- lab@hub 'sh -s' <<'EOF'\n/);
+  assert.equal(publish.slice(publish.indexOf('\n') + 1), sent + 'EOF');
 });
 
 test('--path selects another checkout', async t => {
