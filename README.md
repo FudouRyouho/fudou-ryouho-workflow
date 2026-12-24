@@ -17,7 +17,7 @@ Claude target it also installs the [`/skill-workflow` skill](#documentation) in 
 <!-- /fudou-ryouho-workflow:sync-bare -->
 ```
 
-- Idempotent: running `sync` twice changes nothing the second time. `install` followed by `uninstall` returns a file byte for byte, except at the end of the file: appending the block drops trailing blank lines and gives a last line without a newline one. Line endings and trailing spaces outside the block are kept.
+- Idempotent: running `sync` twice changes nothing the second time. `install` followed by `uninstall` returns a file byte for byte, except at the end of the file: appending the block drops trailing blank lines, and a file without a final newline gains one. Line endings and trailing spaces outside the block are kept.
 - Before a run changes existing files, one snapshot of them is written to `~/.fudou-ryouho-workflow/backups/<id>/` with a `manifest.json` (original path, sha256, size, CLI version). If the snapshot fails, nothing is written. The newest 10 snapshots are kept (`backupKeep` in `config.json`); directories without a manifest are left alone.
 - If `sync`, `install`, `uninstall`, `restore`, `upgrade --sync` or `design install|uninstall` fails after it started writing, it names the file and the cause, lists what changed and what did not, and gives the `restore <id>` command that undoes it. It does not roll back by itself, and says what `restore` cannot undo: created files, the Windows user variable and what `--purge` deleted.
 - A target is one file: the same path given twice, or under another capitalisation on Windows, is saved once. `target add` and `install` refuse a directory.
