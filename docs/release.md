@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.9.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.10.0
 ```
 
 ## Versioning
@@ -42,6 +42,18 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.10.0: audit fixes
+
+- `restore --latest` skips pre-restore snapshots, so repeating it changes nothing, and refuses when the newest snapshot is damaged.
+- `install`, `sync` and `uninstall` keep line endings and trailing spaces outside the managed block.
+- The CLI refuses to rewrite a file with another hard link and to add a directory as a target; the same file is saved as one target.
+- `uninstall --purge` keeps foreign content in `backups/` and can be run again after a partial failure.
+- Errors name what failed: the file with bad markers, a missing `git`, a missing option, a BOM or unreadable config.
+- **Breaking, while on 0.x:** a `host` with a port is refused; set the port in `~/.ssh/config`. A saved one is still read, but `install` refuses it.
+- **Breaking, while on 0.x:** `doctor --json` with a half set Engram config exits 0 with the setup list.
+
+After updating, run `sync`.
 
 ## v0.9.0: safe writes and remote Engram
 
