@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { configPath, loadConfig, saveConfig, setting, SETTING_KEYS, validateSetting } from './config.js';
 import { resolveTarget } from './targets.js';
+import { optionValue } from './option-value.js';
 import { resolveKeep } from './backup.js';
 import { jsonResult, jsonError } from './json-output.js';
 
@@ -40,7 +41,7 @@ export function configCommand(args, { dir, log }) {
 
 function targetFrom(args) {
   if (args.length === 1 && args[0] === 'claude') return { name: 'claude' };
-  if (args.length === 2 && args[0] === '--file' && args[1]) return { file: path.resolve(args[1]) };
+  if (args[0] === '--file' && args.length <= 2) return { file: path.resolve(optionValue(args, 0)) };
   return null;
 }
 

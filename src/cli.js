@@ -14,6 +14,7 @@ import { syncAll } from './sync.js';
 import { checkCli, checkUnison, printCli, printUnison, defaultRun } from './upgrade.js';
 import { defaultFetchLatest, repoSlug } from './release.js';
 import { PACKAGE_JSON } from './paths.js';
+import { optionValue } from './option-value.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
@@ -73,9 +74,9 @@ function parse(args, command, accepts, { positional = false } = {}) {
     else if (a === '--latest') opts.latest = true;
     else if (a === '--purge') opts.purge = true;
     else if (positional && !a.startsWith('--')) opts.ids.push(a);
-    else if (a === '--target') opts.targets.push({ name: args[++i] });
-    else if (a === '--file') opts.targets.push({ file: path.resolve(args[++i]) });
-    else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = args[++i];
+    else if (a === '--target') opts.targets.push({ name: optionValue(args, i++) });
+    else if (a === '--file') opts.targets.push({ file: path.resolve(optionValue(args, i++)) });
+    else if (FLAG_TO_KEY[a]) opts.values[FLAG_TO_KEY[a]] = optionValue(args, i++);
     else throw new Error(`Unknown option "${a}".`);
   }
   return opts;

@@ -55,3 +55,31 @@ test('every option in the help is still accepted', async (t) => {
     ['uninstall'], ['restore', '--latest', '--dry-run'], ['restore', '--latest'], ['uninstall', '--purge'],
   ]) assert.equal(await s.run(args), 0, args.join(' ') + '\n' + s.out.join('\n'));
 });
+
+test('an option without a value, or followed by another option, is refused and nothing is written', async (t) => {
+  const s = sandbox();
+  t.after(s.rm);
+  const refused = async (argv, option) => {
+    const before = s.files();
+    s.out.length = 0;
+    assert.equal(await s.run(argv), 1, argv.join(' '));
+    assert.ok(s.out.join('\n').includes(`Error: "${option}" needs a value.`), argv.join(' ') + ': ' + s.out.join('\n'));
+    assert.deepEqual(s.files(), before, argv.join(' ') + ' wrote something');
+  };
+  assert.equal(await s.run(['install', '--target', 'claude', ...vals]), 0, s.out.join('\n'));
+  for (const option of ['--host', '--gh-user', '--unison-remote', '--hub-home', '--target', '--file']) {
+    await refused(['install', option], option);
+    await refused(['install', option, ''], option);
+    await refused(['install', option, '--purge'], option);
+  }
+  await refused(['install', '--host', '--dry-run'], '--host');
+  await refused(['uninstall', '--file', '--dry-run'], '--file');
+  await refused(['uninstall', '--target'], '--target');
+  for (const sub of ['add', 'remove']) {
+    await refused(['target', sub, '--file'], '--file');
+    await refused(['target', sub, '--file', '--dry-run'], '--file');
+  }
+  await refused(['flow', 'push', '--expect', '--dry-run'], '--expect');
+  await refused(['flow', 'push', '--expect'], '--expect');
+  await refused(['flow', 'merge', '1', '--head', '--no-checks'], '--head');
+});

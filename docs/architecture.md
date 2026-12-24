@@ -154,13 +154,13 @@ flowchart TB
 | `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
 | `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `atomic-write`, `paths`, `render`, `targets` |
 | `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
-| `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `targets` |
+| `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `option-value`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-guard`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
 | `engram-save.js` | Commands | `engram save`: sends a file to the hub memory through the remote MCP. | `config`, `engram-launcher` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
-| `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `status-common` |
+| `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `option-value`, `status-common` |
 | `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp`, `json-output` |
 | `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
 | `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `release` |
@@ -172,6 +172,7 @@ flowchart TB
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
 | `design/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
+| `option-value.js` | Services | The value that follows an option; refuses a missing one or another option. | none |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |
 | `targets.js` | Services | Resolves a target to a file path, and the folder of Claude Code (`CLAUDE_CONFIG_DIR`). | none |
 | `backup.js` | Services | Snapshots, listing, pruning and restore. | `atomic-write` |
