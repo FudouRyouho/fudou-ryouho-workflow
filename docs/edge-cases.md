@@ -6,7 +6,7 @@ Known pitfalls found while testing. Each lists symptom, cause and handling.
 
 - **Symptom**: after repointing `origin`, Engram still reports the old project name.
 - **Cause**: Engram stores the identity in `.git/engram-project-identity.json` on first use; `git remote set-url` does not change it.
-- **Handling**: delete that file; it is regenerated on the next detection. Verify with `mem_current_project`.
+- **Handling**: write `{"project_name": "<name>"}` in `.engram/config.json`, which takes precedence, and add `/.engram/config.json` to `.git/info/exclude`. Verify with `mem_current_project`.
 
 ## 2. Projects with `.engram/config.json` are unaffected
 
