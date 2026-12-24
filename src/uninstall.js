@@ -50,8 +50,10 @@ export function purgeDataDir({ dir, dryRun, journal = createJournal() }) {
   const hadBackups = owned.some((p) => path.basename(p) === 'backups');
   if (!dryRun) {
     for (const p of owned) {
-      if (path.basename(p) === 'backups') journal.dropSnapshot();
+      const isBackups = path.basename(p) === 'backups';
+      if (isBackups) journal.backups('deleting');
       journal.write(p, 'deleted', () => fs.rmSync(p, { recursive: true, force: true }));
+      if (isBackups) journal.backups('deleted');
     }
     try { fs.rmdirSync(design.root); } catch { /* the same */ }
     try { fs.rmdirSync(dir); owned.push(dir); } catch { /* not empty or already gone: leave it */ }

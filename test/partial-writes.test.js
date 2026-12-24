@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
 import { listSnapshots } from '../src/backup.js';
+import { designFolders } from '../src/design/folders.js';
 import { failOn } from './support/fail-on.js';
 
 const vals = ['--host', 'u@h', '--gh-user', 'gh', '--unison-remote', '/x/unison', '--hub-home', '/home/hubuser'];
@@ -110,14 +111,29 @@ test('uninstall stopped halfway says what changed and how to undo it', async (t)
   has(s, `Undo with: fudou-ryouho-workflow restore ${s.latest()}`);
 });
 
-test('uninstall --purge stopped while deleting the backups says restore cannot undo it', async (t) => {
+test('uninstall --purge stopped on the backups still names the snapshot, which may be partly gone', async (t) => {
   const s = sandbox(t);
   await s.stale();
-  failOn(t, 'rmSync', 'backups');
+  const before = s.read('a.md');
+  const undo = failOn(t, 'rmSync', 'backups');
   assert.equal(await s.run(['uninstall', '--purge']), 1, s.text());
+  undo();
   has(s, '"restore" does not bring back what was deleted:');
   has(s, `  ${s.config}`);
   has(s, `  ${path.join(s.data, 'backups')}`);
-  has(s, 'The backups were being deleted, so "restore" cannot undo this run.');
+  has(s, 'The backups were being deleted, so part of that snapshot may be gone; "restore" checks it before writing.');
+  has(s, `Undo with: fudou-ryouho-workflow restore ${s.latest()}`);
+  assert.equal(await s.run(['restore', s.latest()]), 0, s.text());
+  assert.equal(s.read('a.md'), before);
+});
+
+test('uninstall --purge stopped after deleting the backups says restore cannot undo it', async (t) => {
+  const s = sandbox(t);
+  await s.stale();
+  const engine = designFolders(s.data).contents.current;
+  fs.mkdirSync(engine, { recursive: true });
+  failOn(t, 'rmSync', path.basename(engine));
+  assert.equal(await s.run(['uninstall', '--purge']), 1, s.text());
+  has(s, 'The backups were deleted, so "restore" cannot undo this run.');
   assert.doesNotMatch(s.text(), /Undo with/);
 });

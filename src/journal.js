@@ -6,14 +6,14 @@ export function createJournal() {
   const expected = [];
   const done = [];
   let snapshot = null;
-  let snapshotLost = false;
+  let backups = 'kept';
   let failed = false;
   return {
     /** Names the writes still to come. */
     expect(names) { expected.push(...names); },
     snapshot(id) { snapshot = id; },
-    /** The command is deleting the backups themselves. */
-    dropSnapshot() { snapshotLost = true; },
+    /** The command is deleting the backups themselves: "deleting" first, "deleted" once they are gone. */
+    backups(state) { backups = state; },
     write(name, kind, change) {
       try {
         change();
@@ -41,8 +41,9 @@ export function createJournal() {
       for (const { name, kind } of done) if (kind === 'variable') lines.push(`"restore" does not put back the ${name}.`);
       const deleted = names('deleted');
       if (deleted.length) lines.push('"restore" does not bring back what was deleted:', ...deleted);
-      if (snapshotLost) lines.push('The backups were being deleted, so "restore" cannot undo this run.');
+      if (backups === 'deleted') lines.push('The backups were deleted, so "restore" cannot undo this run.');
       else if (done.length) {
+        if (backups === 'deleting') lines.push('The backups were being deleted, so part of that snapshot may be gone; "restore" checks it before writing.');
         lines.push(snapshot ? `Undo with: fudou-ryouho-workflow restore ${snapshot}` : 'No snapshot was taken, so "restore" cannot undo this run.');
       }
       return lines;
