@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { injectSection } from './markers.js';
 import { renderFile, renderModule } from './render.js';
-import { resolveTarget } from './targets.js';
+import { fileKey, resolveTarget, uniqueTargets } from './targets.js';
 import { MODULES_DIR } from './paths.js';
 import { cliVersion as readCliVersion } from './version.js';
-import { readUtf8, writeFileAtomic } from './atomic-write.js';
+import { readUtf8, refuseHardLinks, writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { skillPlan } from './skill.js';
 import { createJournal } from './journal.js';
@@ -23,18 +23,19 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
     ? resolveTarget({ name: 'claude' }, { home, env }) : null;
   const short = claude && renderFile(path.join(MODULES_DIR, 'sync-bare', 'rules-claude.md'),
     path.join(MODULES_DIR, 'sync-bare', 'os'), config.values, platform);
-  const plan = config.targets.map((target) => {
+  const plan = uniqueTargets(config.targets, { home, env }).map((target) => {
     const file = resolveTarget(target, { home, env });
     const exists = fs.existsSync(file);
     const before = exists ? readUtf8(file) : '';
     let after = before;
-    for (const id of MODULE_IDS) after = injectSection(after, id, file === claude ? short : rendered[id]);
+    for (const id of MODULE_IDS) after = injectSection(after, id, claude && fileKey(file) === fileKey(claude) ? short : rendered[id]);
     return { file, exists, after, status: after === before ? 'unchanged' : exists ? 'updated' : 'created' };
   });
 
   plan.push(...skill);
 
   const changed = plan.filter((p) => ['created', 'updated'].includes(p.status));
+  refuseHardLinks(changed.filter((p) => p.exists).map((p) => p.file));
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
     journal.expect(changed.map((p) => p.file));

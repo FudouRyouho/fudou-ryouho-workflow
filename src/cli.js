@@ -15,8 +15,9 @@ import { checkCli, checkUnison, printCli, printUnison, defaultRun } from './upgr
 import { defaultFetchLatest, repoSlug } from './release.js';
 import { PACKAGE_JSON } from './paths.js';
 import { optionValue } from './option-value.js';
+import { refuseDirectory, resolveTarget, uniqueTargets } from './targets.js';
 import { createJournal } from './journal.js';
-import { listSnapshots, restoreSnapshot } from './backup.js';
+import { latestSnapshot, listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
 import { designCommand } from './design/command.js';
@@ -174,8 +175,9 @@ export async function main(argv, io = {}) {
       report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version, also, journal }), opts.dryRun);
       if (guard) report(log, removeGuard({ ...block, dryRun: opts.dryRun }), opts.dryRun);
       if (opts.purge) {
-        const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun, journal });
+        const { paths, hadBackups, kept } = purgeDataDir({ dir, dryRun: opts.dryRun, journal });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
+        if (kept) log(`kept: ${kept} holds files this CLI did not make`);
         if (hadBackups && !opts.dryRun) log('Note: the backups are gone, including the snapshot of this run, so this cannot be undone with "restore".');
         if (designInstalled({ home, env })) log('Note: the design skills and server are still in Claude Code. Remove them with "design uninstall".');
       }
@@ -201,7 +203,7 @@ export async function main(argv, io = {}) {
         log('Specify exactly one of: a snapshot id, or --latest. See "backup list".');
         return 1;
       }
-      const id = opts.latest ? listSnapshots(dir)[0]?.id : opts.ids[0];
+      const id = opts.latest ? latestSnapshot(dir) : opts.ids[0];
       if (!id) { log('No backups to restore from.'); return 1; }
       const { results, preRestore } = restoreSnapshot({ dir, id, dryRun: opts.dryRun, cliVersion: io.version ?? cliVersion(), journal });
       report(log, results, opts.dryRun);
@@ -239,6 +241,8 @@ export async function main(argv, io = {}) {
           .map((s) => (s === 'claude' ? { name: s } : { file: s }));
       }
       if (!targets.length) { log('At least one target is required.'); return 1; }
+      targets = uniqueTargets(targets, { home, env });
+      for (const target of targets) refuseDirectory(resolveTarget(target, { home, env }));
       const config = { ...previous, values, targets };
       journal.expect([configPath(dir)]);
       const results = syncAll({ config, dir, home, env, platform, dryRun: false, journal });

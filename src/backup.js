@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeFileAtomic } from './atomic-write.js';
+import { refuseHardLinks, writeFileAtomic } from './atomic-write.js';
 import { createJournal } from './journal.js';
 
 export const MANIFEST = 'manifest.json';
@@ -33,7 +33,7 @@ export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
       return { original: path.resolve(file), backup, sha256: crypto.createHash('sha256').update(content).digest('hex'), size: content.length };
     });
     const manifest = { version: 1, createdAt: now.toISOString(), cliVersion, files: entries };
-    fs.writeFileSync(path.join(snapshot, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileAtomic(path.join(snapshot, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     return { id, manifest };
   } catch (err) {
     fs.rmSync(snapshot, { recursive: true, force: true });
@@ -41,18 +41,41 @@ export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
   }
 }
 
+// The names createSnapshot gives.
+const SNAPSHOT_ID = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z(-\d{3})?$/;
+
+/** The manifest of a snapshot folder, or null when it cannot be read as one. */
+function readManifest(folder) {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), 'utf8'));
+    return manifest.version === 1 && Array.isArray(manifest.files) ? manifest : null;
+  } catch { return null; }
+}
+
+const entries = (dir) => {
+  const root = backupsRoot(dir);
+  return fs.existsSync(root) && fs.statSync(root).isDirectory() ? fs.readdirSync(root) : [];
+};
+
 /** Newest first. Directories without a valid manifest (legacy layout) are ignored. */
 export function listSnapshots(dir) {
-  const root = backupsRoot(dir);
-  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) return [];
-  const snaps = [];
-  for (const id of fs.readdirSync(root)) {
-    try {
-      const manifest = JSON.parse(fs.readFileSync(path.join(root, id, MANIFEST), 'utf8'));
-      if (manifest.version === 1 && Array.isArray(manifest.files)) snaps.push({ id, manifest });
-    } catch { /* not one of ours */ }
+  const snaps = entries(dir).map((id) => ({ id, manifest: readManifest(path.join(backupsRoot(dir), id)) }));
+  return snaps.filter((s) => s.manifest).sort((a, b) => (a.id < b.id ? 1 : -1));
+}
+
+/** Folders this CLI made: named like a snapshot and holding a manifest, readable or not. */
+export function ownSnapshotIds(dir) {
+  return entries(dir).filter((id) => SNAPSHOT_ID.test(id) && fs.existsSync(path.join(backupsRoot(dir), id, MANIFEST)));
+}
+
+/** The newest snapshot, refusing when a newer one is damaged: restoring an older one would be a surprise. */
+export function latestSnapshot(dir) {
+  const id = listSnapshots(dir)[0]?.id;
+  const damaged = ownSnapshotIds(dir).filter((own) => !readManifest(path.join(backupsRoot(dir), own))).sort().at(-1);
+  if (damaged && (!id || damaged > id)) {
+    throw new Error(`The newest snapshot, ${damaged}, is damaged. Nothing was restored; name another one from "backup list".`);
   }
-  return snaps.sort((a, b) => (a.id < b.id ? 1 : -1));
+  return id;
 }
 
 export function pruneSnapshots(dir, keep) {
@@ -85,6 +108,7 @@ export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date(),
   });
   const changed = plan.filter((p) => p.status !== 'unchanged');
   let preRestore = null;
+  refuseHardLinks(changed.filter((p) => p.exists).map((p) => p.file));
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
     journal.expect(changed.map((p) => p.file));

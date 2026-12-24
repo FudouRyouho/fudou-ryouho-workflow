@@ -20,6 +20,15 @@ export function writeFileAtomic(file, content, { mode } = {}) {
   } finally { fs.rmSync(temporary, { force: true }); }
 }
 
+/** Replacing a file with another hard link would leave that other copy behind. */
+export function refuseHardLinks(files) {
+  for (const file of files) {
+    if (fs.statSync(file).nlink > 1) {
+      throw new Error(file + ' has another hard link; writing it would leave the other copy behind. Nothing was written.');
+    }
+  }
+}
+
 /** The text of a file that will be rewritten. Anything that is not UTF-8 is refused, not mangled. */
 export function readUtf8(file) {
   try {

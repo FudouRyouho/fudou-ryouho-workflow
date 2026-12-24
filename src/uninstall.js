@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { injectSection } from './markers.js';
-import { resolveTarget } from './targets.js';
-import { readUtf8, writeFileAtomic } from './atomic-write.js';
-import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
+import { resolveTarget, uniqueTargets } from './targets.js';
+import { readUtf8, refuseHardLinks, writeFileAtomic } from './atomic-write.js';
+import { createSnapshot, ownSnapshotIds, pruneSnapshots, resolveKeep } from './backup.js';
 import { MODULE_IDS } from './sync.js';
 import { pruneSkillDirectory, skillRemovalPlan, wantsSkill } from './skill.js';
 import { designFolders } from './design/folders.js';
@@ -17,7 +17,7 @@ import { createJournal } from './journal.js';
  */
 export function uninstallAll({ targets, config, dir, home, env, dryRun, now = new Date(), cliVersion, also = [], journal = createJournal() }) {
   const keep = resolveKeep(config ?? {});
-  const plan = targets.map((target) => {
+  const plan = uniqueTargets(targets, { home, env }).map((target) => {
     const file = resolveTarget(target, { home, env });
     if (!fs.existsSync(file)) return { file, status: 'absent' };
     const before = readUtf8(file);
@@ -31,6 +31,7 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
   const changed = plan.filter((p) => p.status === 'removed');
   // `also`: files the caller changes after this, kept in the same snapshot so one restore returns all.
   const files = [...new Set([...changed.map((p) => p.file), ...also])];
+  refuseHardLinks(changed.map((p) => p.file));
   if (!dryRun && files.length) {
     journal.expect(changed.map((p) => p.file));
     journal.snapshot(createSnapshot({ dir, files, cliVersion: cliVersion ?? readCliVersion(), now }).id);
@@ -46,17 +47,22 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
 /** Delete only what this CLI creates in the data directory, then the directory itself if it is empty. */
 export function purgeDataDir({ dir, dryRun, journal = createJournal() }) {
   const design = designFolders(dir);
-  const owned = [path.join(dir, 'config.json'), path.join(dir, 'backups'), ...Object.values(design.contents)].filter((p) => fs.existsSync(p));
-  const hadBackups = owned.some((p) => path.basename(p) === 'backups');
+  const backups = path.join(dir, 'backups');
+  // Only this CLI's snapshots go. With nothing else in it, the folder goes whole.
+  const snapshots = ownSnapshotIds(dir).map((id) => path.join(backups, id));
+  const foreign = fs.existsSync(backups) && (!fs.statSync(backups).isDirectory() || fs.readdirSync(backups).length > snapshots.length);
+  const inBackups = foreign ? snapshots : [backups].filter((p) => fs.existsSync(p));
+  const owned = [...[path.join(dir, 'config.json')].filter((p) => fs.existsSync(p)), ...inBackups,
+    ...Object.values(design.contents).filter((p) => fs.existsSync(p))];
+  const hadBackups = inBackups.length > 0;
   if (!dryRun) {
     for (const p of owned) {
-      const isBackups = path.basename(p) === 'backups';
-      if (isBackups) journal.backups('deleting');
+      if (inBackups.includes(p)) journal.backups('deleting');
       journal.write(p, 'deleted', () => fs.rmSync(p, { recursive: true, force: true }));
-      if (isBackups) journal.backups('deleted');
+      if (p === inBackups.at(-1)) journal.backups('deleted');
     }
     try { fs.rmdirSync(design.root); } catch { /* the same */ }
     try { fs.rmdirSync(dir); owned.push(dir); } catch { /* not empty or already gone: leave it */ }
   }
-  return { paths: owned, hadBackups };
+  return { paths: owned, hadBackups, kept: foreign ? backups : null };
 }

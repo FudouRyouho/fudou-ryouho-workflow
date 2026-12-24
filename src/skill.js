@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderFile } from './render.js';
-import { claudeDir, resolveTarget } from './targets.js';
+import { claudeDir, fileKey, resolveTarget } from './targets.js';
 import { readUtf8 } from './atomic-write.js';
 import { MODULES_DIR } from './paths.js';
 
@@ -16,8 +16,8 @@ const read = file => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 
 // The skill is for Claude Code only: it follows a target that writes its CLAUDE.md.
 export function wantsSkill(targets, where) {
-  const claude = resolveTarget({ name: 'claude' }, where);
-  return targets.some(target => resolveTarget(target, where) === claude);
+  const claude = fileKey(resolveTarget({ name: 'claude' }, where));
+  return targets.some(target => fileKey(resolveTarget(target, where)) === claude);
 }
 
 const installed = where => read(path.join(destination(where), 'SKILL.md'))?.includes(MARKER) === true;
