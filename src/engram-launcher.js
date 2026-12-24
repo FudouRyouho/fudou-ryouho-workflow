@@ -22,6 +22,9 @@ export function resolveIdentity(cwd, env = process.env, run = spawnSync) {
 export function remoteArgs(config, project) {
   const { host, hubHome } = config.values ?? {};
   const bin = config.engram?.remoteBinary;
+  if (typeof hubHome === 'string' && hubHome.startsWith('~')) {
+    throw new Error('"hubHome" must be a full path for Engram, such as /home/you, without ~.');
+  }
   if (typeof host !== 'string' || !/^[\w][\w.@:-]*$/.test(host) || !absolute(bin) ||
       !absolute(hubHome) || !validProject(project)) throw new Error('Invalid remote Engram settings.');
   const command = 'exec env ENGRAM_DATA_DIR=' + hubHome + '/.engram ENGRAM_CLOUD_AUTOSYNC=0 ' +

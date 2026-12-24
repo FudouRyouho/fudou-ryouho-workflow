@@ -36,9 +36,6 @@ export function validateSetting(key, raw) {
     return n;
   }
   if (key === 'unisonRemote' || key === 'hubHome') {
-    if (key === 'hubHome' && value?.startsWith('~')) {
-      throw new Error(`"hubHome" must be a full path on the hub, such as /home/you, got "${raw}".`);
-    }
     if (!/^(\/|~)/.test(value ?? '')) {
       throw new Error(`"${key}" must be an absolute POSIX path on the hub, got "${raw}". In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 or answer the prompt instead of passing the flag.`);
     }

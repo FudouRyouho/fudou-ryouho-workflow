@@ -80,19 +80,23 @@ test('a directory where a target file is read is named', async (t) => {
   }
 });
 
-test('a host with a port and a hubHome with ~ are refused when saved, naming the key', async (t) => {
+test('a host with a port is refused when saved, and a hubHome with ~ is still accepted', async (t) => {
   const s = sandbox(t);
   await installed(s);
-  for (const [key, value] of [['host', 'u@h:22'], ['hubHome', '~'], ['hubHome', '~/x']]) {
-    assert.equal(await s.run(['config', 'set', key, value]), 1, s.text());
-    assert.ok(s.text().includes(`"${key}"`), s.text());
-  }
+  assert.equal(await s.run(['config', 'set', 'host', 'u@h:22']), 1, s.text());
+  assert.ok(s.text().includes('"host"'), s.text());
+  for (const value of ['~/x', '~']) assert.equal(await s.run(['config', 'set', 'hubHome', value]), 0, s.text());
   assert.equal(await s.run(['config', 'set', 'host', 'git@fe80::1']), 0, s.text());
   assert.equal(await s.run(['config', 'set', 'unisonRemote', '~/unison']), 0, s.text());
   const data = JSON.parse(s.read('data/config.json'));
-  data.values.hubHome = '~';
+  data.values.host = 'u@h:22';
   s.write('data/config.json', JSON.stringify(data));
   assert.equal(await s.run(['sync']), 0, s.text());
+  data.values.host = 'u@h';
+  data.engram = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://127.0.0.1:7437' };
+  s.write('data/config.json', JSON.stringify(data));
+  assert.equal(await s.run(['doctor', 'engram']), 1, s.text());
+  assert.ok(s.text().includes('"hubHome" must be a full path for Engram'), s.text());
   const fresh = sandbox(t);
   assert.equal(await fresh.run(['install', '--file', fresh.file('a.md'), '--host', 'u@h:22', ...vals.slice(2)]), 1);
   assert.ok(fresh.text().includes('"host"'), fresh.text());
