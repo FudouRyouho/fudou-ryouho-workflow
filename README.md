@@ -19,6 +19,7 @@ Claude target it also installs the [`/skill-workflow` skill](#documentation) in 
 
 - Idempotent: running `sync` twice changes nothing the second time. `install` followed by `uninstall` returns a file byte for byte, except that trailing blank lines at the end of the file are normalized when the block is appended.
 - Before a run changes existing files, one snapshot of them is written to `~/.fudou-ryouho-workflow/backups/<id>/` with a `manifest.json` (original path, sha256, size, CLI version). If the snapshot fails, nothing is written. The newest 10 snapshots are kept (`backupKeep` in `config.json`); directories without a manifest are left alone.
+- If `sync`, `install`, `uninstall`, `restore`, `upgrade --sync` or `design install|uninstall` fails after it started writing, it names the file and the cause, lists what changed and what did not, and gives the `restore <id>` command that undoes it. It does not roll back by itself, and says what `restore` cannot undo: created files, the Windows user variable and what `--purge` deleted.
 - Malformed markers (orphan, duplicated, reversed) make the CLI refuse to write.
 - Rule templates contain placeholders. Your own values (host, GitHub user, Unison path, hub home directory) are asked at `install`, stored in `~/.fudou-ryouho-workflow/config.json` and never committed.
 

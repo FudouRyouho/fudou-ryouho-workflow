@@ -8,10 +8,11 @@ import { cliVersion as readCliVersion } from './version.js';
 import { readUtf8, writeFileAtomic } from './atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from './backup.js';
 import { skillPlan } from './skill.js';
+import { createJournal } from './journal.js';
 
 export const MODULE_IDS = ['sync-bare'];
 
-export function syncAll({ config, dir, home, env, platform, dryRun, now = new Date(), cliVersion }) {
+export function syncAll({ config, dir, home, env, platform, dryRun, now = new Date(), cliVersion, journal = createJournal() }) {
   const keep = resolveKeep(config);
   const rendered = Object.fromEntries(
     MODULE_IDS.map((id) => [id, renderModule(path.join(MODULES_DIR, id), config.values, platform)]),
@@ -36,12 +37,15 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
   const changed = plan.filter((p) => ['created', 'updated'].includes(p.status));
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
+    journal.expect(changed.map((p) => p.file));
     if (existing.length) {
-      createSnapshot({ dir, files: existing, cliVersion: cliVersion ?? readCliVersion(), now });
+      journal.snapshot(createSnapshot({ dir, files: existing, cliVersion: cliVersion ?? readCliVersion(), now }).id);
     }
     for (const p of changed) {
-      fs.mkdirSync(path.dirname(p.file), { recursive: true });
-      writeFileAtomic(p.file, p.after);
+      journal.write(p.file, p.status, () => {
+        fs.mkdirSync(path.dirname(p.file), { recursive: true });
+        writeFileAtomic(p.file, p.after);
+      });
     }
     if (existing.length) pruneSnapshots(dir, keep);
   }

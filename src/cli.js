@@ -8,13 +8,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline';
 import path from 'node:path';
-import { dataDir, loadConfig, saveConfig, validateSetting } from './config.js';
+import { configPath, dataDir, loadConfig, saveConfig, validateSetting } from './config.js';
 import { configCommand, targetCommand } from './config-cmd.js';
 import { syncAll } from './sync.js';
 import { checkCli, checkUnison, printCli, printUnison, defaultRun } from './upgrade.js';
 import { defaultFetchLatest, repoSlug } from './release.js';
 import { PACKAGE_JSON } from './paths.js';
 import { optionValue } from './option-value.js';
+import { createJournal } from './journal.js';
 import { listSnapshots, restoreSnapshot } from './backup.js';
 import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
@@ -117,6 +118,7 @@ export async function main(argv, io = {}) {
   const asker = io.ask ? undefined : createAsker();
   const ask = io.ask ?? asker.ask;
   const dir = dataDir(env, home);
+  const journal = createJournal();
   const [cmd, ...rest] = argv;
 
   try {
@@ -146,12 +148,12 @@ export async function main(argv, io = {}) {
       const cwd = args.length ? path.resolve(args[1]) : io.cwd;
       return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log, json: rest.includes('--json') });
     }
-    if (cmd === 'design') return await designCommand(rest, { ...io, dir, home, env, log, report });
+    if (cmd === 'design') return await designCommand(rest, { ...io, dir, home, env, log, report, journal });
     if (cmd === 'sync') {
       const { dryRun } = parse(rest, cmd, ['--dry-run']);
       const config = loadConfig(dir);
       if (!config) { log('No config found. Run "install" first.'); return 1; }
-      report(log, syncAll({ config, dir, home, env, platform, dryRun }), dryRun);
+      report(log, syncAll({ config, dir, home, env, platform, dryRun, journal }), dryRun);
       return 0;
     }
     if (cmd === 'uninstall') {
@@ -161,13 +163,18 @@ export async function main(argv, io = {}) {
       if (!targets) { log('No config found. Run "install" first, or name the files with --file / --target.'); return 1; }
       // The block covers the whole PC, so naming targets leaves it in place.
       const guard = !opts.targets.length || opts.purge;
-      const block = { config, dir, home, env, platform, run: io.run };
+      const block = { config, dir, home, env, platform, run: io.run, journal };
       // Whatever would stop the removal of the block stops it before the first write.
       const also = guard ? guardFiles(block) : [];
-      report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version, also }), opts.dryRun);
+      // Named before the first write, so a failure can also list what never ran.
+      if (!opts.dryRun) {
+        if (guard) journal.expect(removeGuard({ ...block, dryRun: true }).map((r) => r.file));
+        if (opts.purge) journal.expect(purgeDataDir({ dir, dryRun: true }).paths);
+      }
+      report(log, uninstallAll({ targets, config, dir, home, env, dryRun: opts.dryRun, cliVersion: io.version, also, journal }), opts.dryRun);
       if (guard) report(log, removeGuard({ ...block, dryRun: opts.dryRun }), opts.dryRun);
       if (opts.purge) {
-        const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun });
+        const { paths, hadBackups } = purgeDataDir({ dir, dryRun: opts.dryRun, journal });
         for (const p of paths) log(`${opts.dryRun ? 'would delete' : 'deleted'}: ${p}`);
         if (hadBackups && !opts.dryRun) log('Note: the backups are gone, including the snapshot of this run, so this cannot be undone with "restore".');
         if (designInstalled({ home, env })) log('Note: the design skills and server are still in Claude Code. Remove them with "design uninstall".');
@@ -196,7 +203,7 @@ export async function main(argv, io = {}) {
       }
       const id = opts.latest ? listSnapshots(dir)[0]?.id : opts.ids[0];
       if (!id) { log('No backups to restore from.'); return 1; }
-      const { results, preRestore } = restoreSnapshot({ dir, id, dryRun: opts.dryRun, cliVersion: io.version ?? cliVersion() });
+      const { results, preRestore } = restoreSnapshot({ dir, id, dryRun: opts.dryRun, cliVersion: io.version ?? cliVersion(), journal });
       report(log, results, opts.dryRun);
       if (preRestore) log(`pre-restore snapshot: ${preRestore} (restore it to undo)`);
       return 0;
@@ -214,7 +221,7 @@ export async function main(argv, io = {}) {
       if (json) { log(jsonResult(0, { cli, unison })); return 0; }
       printCli(cli, log);
       printUnison(unison, log);
-      if (opts.sync) report(log, syncAll({ config, dir, home, env, platform, dryRun: false }), false);
+      if (opts.sync) report(log, syncAll({ config, dir, home, env, platform, dryRun: false, journal }), false);
       return 0;
     }
     if (cmd === 'install') {
@@ -233,8 +240,9 @@ export async function main(argv, io = {}) {
       }
       if (!targets.length) { log('At least one target is required.'); return 1; }
       const config = { ...previous, values, targets };
-      const results = syncAll({ config, dir, home, env, platform, dryRun: false });
-      saveConfig(dir, config);
+      journal.expect([configPath(dir)]);
+      const results = syncAll({ config, dir, home, env, platform, dryRun: false, journal });
+      journal.write(configPath(dir), previous ? 'updated' : 'created', () => saveConfig(dir, config));
       report(log, results, false);
       return 0;
     }
@@ -242,7 +250,7 @@ export async function main(argv, io = {}) {
     return 1;
   } catch (err) {
     if (JSON_COMMANDS.includes(cmd) && rest.includes('--json')) log(jsonError(err.message));
-    else log('Error: ' + err.message);
+    else for (const line of ['Error: ' + err.message, ...journal.report()]) log(line);
     return 1;
   } finally {
     asker?.close();

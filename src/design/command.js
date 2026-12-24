@@ -5,7 +5,7 @@ import { installDesign, uninstallDesign } from './install.js';
 
 const USAGE = 'Usage: fudou-ryouho-workflow design build|check [--json]|mcp|install [--dry-run]|uninstall [--dry-run]';
 
-export async function designCommand(argv, { dir, home, env, log, report, fetchLatest, designPin, designPatches, stripTypes }) {
+export async function designCommand(argv, { dir, home, env, log, report, fetchLatest, designPin, designPatches, stripTypes, journal }) {
   const json = argv.includes('--json');
   const [action, ...flags] = argv.filter((arg) => arg !== '--json');
   if (json && action !== 'check') throw new Error('Only "design check" accepts --json.');
@@ -30,7 +30,7 @@ export async function designCommand(argv, { dir, home, env, log, report, fetchLa
     log('Agent sessions already using the canvas keep the old engine until they restart. Run "design install" to update the skills.');
     return 0;
   }
-  const rows = (action === 'install' ? installDesign : uninstallDesign)({ dir, home, env, dryRun });
+  const rows = (action === 'install' ? installDesign : uninstallDesign)({ dir, home, env, dryRun, journal });
   report(log, rows, dryRun);
   if (rows.some((row) => row.status === 'skipped')) log('Skipped: something with the same name was not made by this CLI, so it was left as it is.');
   if (action === 'uninstall' && !rows.length) log('Nothing to remove.');
