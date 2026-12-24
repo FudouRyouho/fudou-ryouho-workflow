@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.8.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.9.0
 ```
 
 ## Versioning
@@ -31,7 +31,7 @@ A release is outward-facing: it is created only on the owner's explicit order.
 
 ## Verified
 
-- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (v0.8.0: 55 files, 63.6 kB).
+- `npm pack` contains only `bin`, `src`, `modules`, `LICENSE`, `README.md` and `package.json` (v0.8.0: 55 files, 63.6 kB; v0.9.0: 59 files, 70.9 kB).
 - Installing the packed tarball into a temporary prefix creates the `fudou-ryouho-workflow` command, and `install` works from it.
 
 - Installing from the `github:` specifier, both into a temporary prefix and globally (v0.2.0). Installing the printed command over v0.1.0 leaves v0.2.0.
@@ -42,6 +42,16 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.9.0: safe writes and remote Engram
+
+- `doctor engram --fix` blocks the local Engram store in remote mode and installs the matching deny rules and agent rules; `uninstall` removes them. `engram save <file>` stores a whole file in the hub memory.
+- The CLI refuses before writing: files that are not UTF-8, ignored files that `flow pull` would overwrite, a user variable it cannot read and files it cannot edit safely.
+- `uninstall` takes one snapshot, so `restore --latest` returns every file it changed.
+- **Breaking, while on 0.x:** an option with no value, an empty one or one that starts with `--` is refused. `install --host ""` used to ask for the value.
+- A command that fails after it started writing lists what changed and what did not, and gives the `restore <id>` command. It does not roll back.
+
+After updating, run `sync`. In remote Engram mode, run `doctor engram --fix` to install the block.
 
 ## v0.8.0: design in the menu
 

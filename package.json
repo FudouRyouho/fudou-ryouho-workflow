@@ -1,6 +1,6 @@
 {
   "name": "fudou-ryouho-workflow",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Personal workflow CLI: syncs a marker-delimited rules block into agent rule files.",
   "author": "FudouRyouho",
   "license": "MIT",
