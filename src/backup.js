@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeFileAtomic } from './atomic-write.js';
+import { createJournal } from './journal.js';
 
 export const MANIFEST = 'manifest.json';
 export const DEFAULT_KEEP = 10;
@@ -67,7 +68,7 @@ const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
  * Everything is verified before the first write; files that would change are snapshotted first,
  * so a restore can itself be undone. It does not prune: the source snapshot must survive.
  */
-export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date() }) {
+export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date(), journal = createJournal() }) {
   const snap = listSnapshots(dir).find((s) => s.id === id);
   if (!snap) throw new Error(`Unknown snapshot "${id}". Run "backup list" to see the available ones.`);
   const plan = snap.manifest.files.map((e) => {
@@ -86,10 +87,16 @@ export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date() 
   let preRestore = null;
   if (!dryRun && changed.length) {
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
-    if (existing.length) preRestore = createSnapshot({ dir, files: existing, cliVersion, now }).id;
+    journal.expect(changed.map((p) => p.file));
+    if (existing.length) {
+      preRestore = createSnapshot({ dir, files: existing, cliVersion, now }).id;
+      journal.snapshot(preRestore);
+    }
     for (const p of changed) {
-      fs.mkdirSync(path.dirname(p.file), { recursive: true });
-      writeFileAtomic(p.file, p.content);
+      journal.write(p.file, p.status, () => {
+        fs.mkdirSync(path.dirname(p.file), { recursive: true });
+        writeFileAtomic(p.file, p.content);
+      });
     }
   }
   return { results: plan.map(({ file, status }) => ({ file, status })), preRestore };

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { injectSection } from './markers.js';
 import { writeFileAtomic } from './atomic-write.js';
+import { createJournal } from './journal.js';
 
 const VARIABLE = 'ENGRAM_DATA_DIR';
 const BLOCKER = 'engram-local-disabled.txt';
@@ -44,7 +45,7 @@ function userVariable({ env, platform, run = spawnSync }, value) {
     { env: set ? { ...env, FRW_VALUE: value } : env, encoding: 'utf8', timeout: 15000, windowsHide: true });
   if (set && result.status !== 0) throw new Error('Cannot set the user variable ' + VARIABLE + '.');
   // A failed read is not an unset variable: acting on it loses the user's value.
-  if (!set && result.status !== 0) throw new Error('Cannot read the user variable ' + VARIABLE + '. Nothing was changed.');
+  if (!set && result.status !== 0) throw new Error('Cannot read the user variable ' + VARIABLE + '.');
   return set ? undefined : result.stdout.trim() || undefined;
 }
 
@@ -250,12 +251,12 @@ export function removeGuard(context) {
   if (variable) results.push({ file: 'user variable ' + VARIABLE, status: 'removed' });
   if (blocker) results.push({ file: record.blocker, status: 'removed' });
   if (dryRun) return results;
+  const { journal = createJournal() } = context;
   for (const { file, after, remove } of changes) {
-    if (remove) fs.rmSync(file);
-    else writeFileAtomic(file, after);
+    journal.write(file, 'removed', () => (remove ? fs.rmSync(file) : writeFileAtomic(file, after)));
   }
-  if (variable) userVariable(context, record.variable.previous);
-  if (blocker) fs.rmSync(record.blocker, { force: true });
-  fs.rmSync(recordFile(dir), { force: true });
+  if (variable) journal.write('user variable ' + VARIABLE, 'variable', () => userVariable(context, record.variable.previous));
+  if (blocker) journal.write(record.blocker, 'removed', () => fs.rmSync(record.blocker, { force: true }));
+  journal.write(recordFile(dir), 'removed', () => fs.rmSync(recordFile(dir), { force: true }));
   return results;
 }

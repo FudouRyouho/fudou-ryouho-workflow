@@ -3,6 +3,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { writeFileAtomic } from '../atomic-write.js';
 import { createSnapshot, pruneSnapshots, resolveKeep } from '../backup.js';
+import { createJournal } from '../journal.js';
 import { dataDir, loadConfig } from '../config.js';
 import { BIN } from '../paths.js';
 import { claudeDir } from '../targets.js';
@@ -100,12 +101,13 @@ function prune(file, root) {
   }
 }
 
-function apply(rows, { dir, home, env, dryRun }) {
+function apply(rows, { dir, home, env, dryRun, journal = createJournal() }) {
   const changed = rows.filter((row) => ['created', 'updated', 'removed'].includes(row.status));
   if (!dryRun && changed.length) {
     const keep = resolveKeep(loadConfig(dir) ?? {});
     const existing = changed.map((row) => row.file).filter((file) => fs.existsSync(file));
-    if (existing.length) createSnapshot({ dir, files: existing, cliVersion: cliVersion() });
+    journal.expect(changed.map((row) => row.file));
+    if (existing.length) journal.snapshot(createSnapshot({ dir, files: existing, cliVersion: cliVersion() }).id);
     // Claude Code can write its settings at any time: they go first, right after
     // the check, and nothing is written over a file that is not what was planned.
     const settings = settingsFile({ home, env });
@@ -113,13 +115,15 @@ function apply(rows, { dir, home, env, dryRun }) {
     const moved = changed.find((row) => read(row.file) !== row.before);
     if (moved) throw new Error(`${moved.file} changed meanwhile. Nothing was changed; run the command again.`);
     for (const row of changed) {
-      if (row.after === undefined) {
-        fs.rmSync(row.file);
-        prune(row.file, skillsDir({ home, env }));
-      } else {
-        fs.mkdirSync(path.dirname(row.file), { recursive: true });
-        writeFileAtomic(row.file, row.after);
-      }
+      journal.write(row.file, row.status, () => {
+        if (row.after === undefined) {
+          fs.rmSync(row.file);
+          prune(row.file, skillsDir({ home, env }));
+        } else {
+          fs.mkdirSync(path.dirname(row.file), { recursive: true });
+          writeFileAtomic(row.file, row.after);
+        }
+      });
     }
     if (existing.length) pruneSnapshots(dir, keep);
   }

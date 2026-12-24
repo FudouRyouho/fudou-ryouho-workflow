@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.js';
 import { inspectGuard, applyGuard } from '../src/engram-guard.js';
+import { listSnapshots } from '../src/backup.js';
+import { failOn } from './support/fail-on.js';
 
 const remote = { mode: 'remote', remoteBinary: '/opt/engram', httpEndpoint: 'http://localhost:7437' };
 
@@ -291,4 +293,42 @@ test('uninstall takes one snapshot, and restore returns every file it changed', 
   assert.equal((await cli(['restore', '--latest'])).code, 0);
 
   assert.deepEqual(files.map((file) => fs.readFileSync(file, 'utf8')), before);
+});
+
+test('uninstall stopped while removing the block says what restore does not undo', async (t) => {
+  const { home, rules, user, cli } = fixture(t);
+  const target = withTarget(home, path.join(home, 'notes.md'));
+  assert.equal((await cli(['sync'])).code, 0);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const blocker = user.value;
+  failOn(t, 'rmSync', path.basename(blocker));
+  const { code, text } = await cli(['uninstall']);
+  assert.equal(code, 1, text);
+  const lines = text.split('\n');
+  for (const line of [`  removed: ${target}`, `  removed: ${rules}`, '  variable: user variable ENGRAM_DATA_DIR',
+    'Not changed:', `  ${blocker}`, '"restore" does not put back the user variable ENGRAM_DATA_DIR.',
+    `Undo with: fudou-ryouho-workflow restore ${listSnapshots(home)[0].id}`]) {
+    assert.ok(lines.includes(line), `missing "${line}" in:\n${text}`);
+  }
+});
+
+test('a user variable that stops being readable after writing does not claim nothing changed', async (t) => {
+  const { home, user, run } = fixture(t);
+  const target = withTarget(home, path.join(home, 'notes.md'));
+  let readable = () => true;
+  const flaky = (command, args, options) => (args.at(-1).includes('SetEnvironmentVariable') || readable()
+    ? run(command, args, options) : { status: 1, stdout: '' });
+  const logs = [];
+  const cli = (argv, answers = []) => main(argv, { home, platform: 'win32', run: flaky, env: { FUDOU_RYOUHO_WORKFLOW_HOME: home, PATH: '' },
+    log: (s) => logs.push(s), ask: async () => answers.shift(), interactive: false });
+  await cli(['sync']);
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  const installed = user.value;
+  // Readable only while the rules block is still in the target: it fails once uninstall has written.
+  readable = () => fs.readFileSync(target, 'utf8').includes('fudou-ryouho-workflow:');
+  logs.length = 0;
+  assert.equal(await cli(['uninstall']), 1, logs.join('\n'));
+  assert.ok(logs.includes(`  removed: ${target}`), logs.join('\n'));
+  assert.doesNotMatch(logs.join('\n'), /Nothing was changed/);
+  assert.equal(user.value, installed);
 });

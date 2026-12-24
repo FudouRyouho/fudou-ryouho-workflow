@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sandbox } from './support/design-fixture.js';
+import { failOn } from './support/fail-on.js';
 
 const bin = path.join(import.meta.dirname, '..', 'bin', 'fudou-ryouho-workflow.js');
 const NAMES = ['gentle-design/SKILL.md', 'gentle-ui-design/SKILL.md', 'gentle-ui-design/references/motion.md'];
@@ -213,3 +214,18 @@ test('design install and uninstall take only --dry-run', async (t) => {
   assert.equal(await s.run(['design', 'build', '--dry-run']), 1);
   assert.match(s.text(), /Usage: fudou-ryouho-workflow design/);
 });
+
+for (const action of ['install', 'uninstall']) {
+  test(`design ${action} stopped halfway says what changed`, async (t) => {
+    const s = await ready();
+    s.write(s.settings, JSON.stringify({ theme: 'dark' }));
+    if (action === 'uninstall') assert.equal(await s.run(['design', 'install']), 0, s.text());
+    s.out.length = 0;
+    failOn(t, action === 'install' ? 'renameSync' : 'rmSync', 'motion.md');
+    assert.equal(await s.run(['design', action]), 1, s.text());
+    const kind = action === 'install' ? 'updated' : 'removed';
+    assert.ok(s.text().includes(`  ${kind}: ${s.settings}`), s.text());
+    assert.ok(s.text().includes(`  ${s.skill(NAMES[2])}`), s.text());
+    assert.ok(s.text().includes(`Undo with: fudou-ryouho-workflow restore `), s.text());
+  });
+}

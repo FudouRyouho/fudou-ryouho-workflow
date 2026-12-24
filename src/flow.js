@@ -2,6 +2,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { currentProject, gitAt, hubDirectory, quote, ssh, sshOptions } from './status-common.js';
 import { jsonResult } from './json-output.js';
+import { optionValue } from './option-value.js';
 
 const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish|pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]\n       fudou-ryouho-workflow flow merge <pr> --head <commit> [--no-checks] [--path <checkout>] [--dry-run] [--json]';
 
@@ -16,8 +17,8 @@ function parse(args) {
   }
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--dry-run') options.dryRun = true;
-    else if (!merge && rest[i] === '--expect' && rest[i + 1]) options.expect = rest[++i];
-    else if (merge && rest[i] === '--head' && rest[i + 1]) options.head = rest[++i];
+    else if (!merge && rest[i] === '--expect') options.expect = optionValue(rest, i++);
+    else if (merge && rest[i] === '--head') options.head = optionValue(rest, i++);
     else if (merge && rest[i] === '--no-checks') options.noChecks = true;
     else if (rest[i] === '--path' && rest[i + 1] && !rest[i + 1].startsWith('--')) options.path = rest[++i];
     else throw new Error(USAGE);
