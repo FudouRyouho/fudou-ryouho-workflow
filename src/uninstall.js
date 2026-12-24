@@ -52,8 +52,9 @@ export function purgeDataDir({ dir, dryRun, journal = createJournal() }) {
   const snapshots = ownSnapshotIds(dir).map((id) => path.join(backups, id));
   const foreign = fs.existsSync(backups) && (!fs.statSync(backups).isDirectory() || fs.readdirSync(backups).length > snapshots.length);
   const inBackups = foreign ? snapshots : [backups].filter((p) => fs.existsSync(p));
-  const owned = [...[path.join(dir, 'config.json')].filter((p) => fs.existsSync(p)), ...inBackups,
-    ...Object.values(design.contents).filter((p) => fs.existsSync(p))];
+  // config.json goes last: while it is there, a run that stopped halfway can be repeated.
+  const owned = [...inBackups, ...Object.values(design.contents).filter((p) => fs.existsSync(p)),
+    ...[path.join(dir, 'config.json')].filter((p) => fs.existsSync(p))];
   const hadBackups = inBackups.length > 0;
   if (!dryRun) {
     for (const p of owned) {

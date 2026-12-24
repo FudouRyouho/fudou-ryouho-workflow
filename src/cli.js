@@ -210,7 +210,8 @@ export async function main(argv, io = {}) {
       if (!id) { log('No backups to restore from.'); return 1; }
       const { results, preRestore } = restoreSnapshot({ dir, id, dryRun: opts.dryRun, cliVersion: io.version ?? cliVersion(), journal });
       report(log, results, opts.dryRun);
-      if (preRestore) log(`pre-restore snapshot: ${preRestore} (restore it to undo)`);
+      if (preRestore) log(`pre-restore snapshot: ${preRestore} (restore it by id to undo)`);
+      if (!opts.dryRun && results.some((r) => r.status === 'recreated')) log('"restore" does not remove the files it recreated, not even when you undo this run.');
       return 0;
     }
     if (cmd === 'upgrade') {

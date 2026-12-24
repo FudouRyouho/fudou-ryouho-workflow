@@ -72,7 +72,9 @@ flowchart TD
 
 `backup list` prints snapshots, newest first. `restore` takes one snapshot id or
 `--latest`, snapshots the current files (`pre-restore`) so the restore can be
-undone, then copies the saved files back. `--dry-run` only reports.
+undone, then copies the saved files back. `--latest` skips the `pre-restore`
+snapshots, so repeating it changes nothing; undo a restore with its id. Files that
+a command created are not removed. `--dry-run` only reports.
 
 ## upgrade
 

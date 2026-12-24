@@ -118,8 +118,7 @@ test('uninstall --purge stopped on the backups still names the snapshot, which m
   const undo = failOn(t, 'rmSync', 'backups');
   assert.equal(await s.run(['uninstall', '--purge']), 1, s.text());
   undo();
-  has(s, '"restore" does not bring back what was deleted:');
-  has(s, `  ${s.config}`);
+  assert.ok(fs.existsSync(s.config), 'config.json goes last');
   has(s, `  ${path.join(s.data, 'backups')}`);
   has(s, 'The backups were being deleted, so part of that snapshot may be gone; "restore" checks it before writing.');
   has(s, `Undo with: fudou-ryouho-workflow restore ${s.latest()}`);

@@ -26,7 +26,7 @@ export function createJournal() {
     /** The lines to print after the error. Empty when the command stopped before writing. */
     report() {
       if (!failed && !done.length) return [];
-      const lines = done.length ? ['Changed before the failure:', ...done.map((d) => `  ${d.kind}: ${d.name}`)] : ['Nothing was changed.'];
+      const lines = done.length ? ['Changed before the failure:', ...done.map((d) => `  ${d.kind}: ${d.name}`)] : backups === 'deleting' ? ['The backups were being deleted, so some of them may be gone.'] : ['Nothing was changed.'];
       const written = done.map((d) => d.name);
       const pending = new Map();
       for (const name of expected) {
