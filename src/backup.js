@@ -16,7 +16,7 @@ export function resolveKeep(config) {
 }
 
 /** Copy every file into one new snapshot directory and record a manifest. Throws before returning if anything fails. */
-export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
+export function createSnapshot({ dir, files, cliVersion, now = new Date(), preRestore = false }) {
   const root = backupsRoot(dir);
   fs.mkdirSync(root, { recursive: true });
   const base = now.toISOString().replace(/[:.]/g, '-');
@@ -32,7 +32,7 @@ export function createSnapshot({ dir, files, cliVersion, now = new Date() }) {
       fs.writeFileSync(path.join(snapshot, backup), content, { mode: 0o600 });
       return { original: path.resolve(file), backup, sha256: crypto.createHash('sha256').update(content).digest('hex'), size: content.length };
     });
-    const manifest = { version: 1, createdAt: now.toISOString(), cliVersion, files: entries };
+    const manifest = { version: 1, createdAt: now.toISOString(), cliVersion, ...(preRestore && { preRestore }), files: entries };
     writeFileAtomic(path.join(snapshot, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     return { id, manifest };
   } catch (err) {
@@ -68,9 +68,9 @@ export function ownSnapshotIds(dir) {
   return entries(dir).filter((id) => SNAPSHOT_ID.test(id) && fs.existsSync(path.join(backupsRoot(dir), id, MANIFEST)));
 }
 
-/** The newest snapshot, refusing when a newer one is damaged: restoring an older one would be a surprise. */
+/** The newest snapshot that no restore took, so asking twice gives the same one. Refusing when a newer one is damaged: restoring an older one would be a surprise. */
 export function latestSnapshot(dir) {
-  const id = listSnapshots(dir)[0]?.id;
+  const id = listSnapshots(dir).find((s) => !s.manifest.preRestore)?.id;
   const damaged = ownSnapshotIds(dir).filter((own) => !readManifest(path.join(backupsRoot(dir), own))).sort().at(-1);
   if (damaged && (!id || damaged > id)) {
     throw new Error(`The newest snapshot, ${damaged}, is damaged. Nothing was restored; name another one from "backup list".`);
@@ -113,7 +113,7 @@ export function restoreSnapshot({ dir, id, dryRun, cliVersion, now = new Date(),
     const existing = [...new Set(changed.filter((p) => p.exists).map((p) => p.file))];
     journal.expect(changed.map((p) => p.file));
     if (existing.length) {
-      preRestore = createSnapshot({ dir, files: existing, cliVersion, now }).id;
+      preRestore = createSnapshot({ dir, files: existing, cliVersion, now, preRestore: true }).id;
       journal.snapshot(preRestore);
     }
     for (const p of changed) {

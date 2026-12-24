@@ -58,8 +58,8 @@ test('restore --latest brings back the previous content and keeps a pre-restore 
     assert.ok(s.out.some((l) => l.startsWith('restored:') && l.includes(path.resolve(a))));
     const snaps = listSnapshots(s.data);
     assert.equal(snaps.length, before + 1);
-    // the restore is reversible: the newest snapshot holds what was overwritten
-    assert.equal(await s.run(['restore', '--latest']), 0);
+    // the restore is reversible: the pre-restore snapshot holds what was overwritten
+    assert.equal(await s.run(['restore', snaps[0].id]), 0);
     assert.equal(fs.readFileSync(a, 'utf8'), rendered2);
   } finally { s.rm(); }
 });
