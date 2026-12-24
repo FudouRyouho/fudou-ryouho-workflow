@@ -38,3 +38,12 @@ test('the Unison guide protects the hub, verifies the files and keeps agent secr
     for (const ignore of ["'Name .env'", "'Name .env.*'", 'settings[^/]*', 'worktrees']) assert.ok(command.includes(ignore), `${os}: ${ignore}`);
   }
 });
+
+test('no other guide orders deleting the identity file', () => {
+  for (const file of ['modules/sync-bare/rules.md', 'docs/migration.md']) {
+    const text = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /delete `\.git\/engram-project-identity\.json`/, file);
+    assert.match(text, /\.engram\/config\.json/, file);
+    assert.match(text, /\.git\/info\/exclude/, file);
+  }
+});
