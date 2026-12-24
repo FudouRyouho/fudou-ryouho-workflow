@@ -30,6 +30,8 @@ Unison associates its archive with the local root path. Moving the project folde
 `status unison` compares the manifest bytes over SSH before checking selected
 paths. Blank lines and lines beginning with `#` are not paths. Use ignored,
 untracked relative paths with forward slashes, not patterns or parent traversal.
+`status unison` names a path only when it is tracked or not ignored by Git, so
+it can be fixed; synchronization results never list files.
 The manifest itself must also be ignored. The preview applies the workflow's
 standard executable, SQLite and node_modules exclusions.
 

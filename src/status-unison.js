@@ -7,6 +7,12 @@ const manifest = '.unison-paths';
 const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*'];
 const blocked = reason => ({ code: 2, files: 'Not checked — ' + reason });
 
+// The first few are enough to act on.
+function named(paths) {
+  const list = [...new Set(paths.filter(Boolean))];
+  return list.slice(0, 5).join(', ') + (list.length > 5 ? ` and ${list.length - 5} more` : '');
+}
+
 function parse(bytes) {
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return null; }
@@ -49,14 +55,20 @@ else base64 < "$file"; fi
 
   const files = [manifest, ...paths];
   try {
-    if (gitAt(root, '--literal-pathspecs', 'ls-files', '-z', '--', ...files)) {
-      return blocked('manifest or private paths tracked by Git');
-    }
+    const tracked = gitAt(root, '--literal-pathspecs', 'ls-files', '-z', '--', ...files);
+    if (tracked) return blocked('manifest or private paths tracked by Git: ' + named(tracked.split('\0')));
     // A rule like design/* matches design/ and its contents, not the bare name.
     const targets = files.map(p => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory() ? p + '/' : p);
-    const ignored = gitAt(root, 'check-ignore', '--no-index', '--', ...targets);
-    if (ignored.split('\n').length !== files.length ||
-        gitAt(root, '--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...files)) return blocked('private paths not ignored by Git');
+    let ignored = '';
+    // Exit 1 only says that none of them is ignored.
+    try { ignored = gitAt(root, '-c', 'core.quotePath=false', 'check-ignore', '--no-index', '--', ...targets); } catch (error) {
+      if (error.status !== 1) throw error;
+    }
+    const matched = new Set(ignored.split(/\r?\n/));
+    const loose = [...targets.filter(target => !matched.has(target)),
+      ...gitAt(root, '--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...files).split('\0')]
+      .filter(Boolean);
+    if (loose.length) return blocked('private paths not ignored by Git: ' + named(loose));
   } catch { return blocked('cannot verify Git exclusions'); }
   return { paths: files };
 }
