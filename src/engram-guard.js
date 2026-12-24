@@ -63,11 +63,12 @@ function agentFiles({ home, env }) {
 function stringify(data, before) {
   const indent = /^([ \t]+)"/m.exec(before ?? '')?.[1] ?? 2;
   const text = JSON.stringify(data, null, indent) + '\n';
-  return before?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
+  const bom = before?.startsWith('\uFEFF') ? '\uFEFF' : '';
+  return bom + (before?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
 }
 
 function parseSettings(before) {
-  const data = before === null ? {} : JSON.parse(before);
+  const data = before === null ? {} : JSON.parse(before.replace(/^\uFEFF/, ''));
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.permissions?.deny ?? [])) throw new Error('unsupported');
   return data;
 }
@@ -152,7 +153,7 @@ export function inspectGuard(context) {
   const { settings, rules } = agentFiles(context);
   if (settings) plan('Claude deny rules', settings, (before) => addToSettings(before, value));
   for (const { label, file } of rules) {
-    plan(label, file, (before) => injectSection(before ?? '', SECTION_ID, SECTION));
+    plan(label, file, (before) => injectSection(before ?? '', SECTION_ID, SECTION, file));
   }
   const guard = {
     name: 'guard',
@@ -214,7 +215,7 @@ function planRemoval(context) {
   const record = readRecord(dir);
   const { settings, rules } = agentFiles(context);
   const changes = rules.map(({ file }) => ({ file, before: readPlain(file) })).filter((c) => c.before)
-    .map((c) => ({ ...c, after: injectSection(c.before, SECTION_ID, '') })).filter((c) => c.after !== c.before);
+    .map((c) => ({ ...c, after: injectSection(c.before, SECTION_ID, '', c.file) })).filter((c) => c.after !== c.before);
   // A file with our content that cannot be rewritten stops everything, so the record survives.
   const unsafe = [...rules.map(({ file }) => file).filter((file) => readPlain(file) === undefined && contains(file, SECTION_ID)),
     ...(settings && record?.settings && readPlain(settings) === undefined ? [settings] : [])];
@@ -223,7 +224,10 @@ function planRemoval(context) {
   for (const c of changes) c.remove = !c.after.trim() && record?.created.includes(c.file);
   const before = settings && record?.settings ? readPlain(settings) : null;
   if (before) {
-    const after = removeFromSettings(before, record.settings);
+    let after;
+    try { after = removeFromSettings(before, record.settings); } catch (error) {
+      throw new Error(`Cannot safely edit: ${settings} (${error.message}). The Engram block was left in place.`);
+    }
     const remove = record.created.includes(settings) && !Object.keys(parseSettings(after)).length;
     if (after !== before || remove) changes.push({ file: settings, before, after, remove });
   }

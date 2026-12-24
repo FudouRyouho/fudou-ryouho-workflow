@@ -42,6 +42,10 @@ export function validateSetting(key, raw) {
     return value;
   }
   if (!value) throw new Error(`"${key}" must not be empty.`);
+  // A single colon and digits is a port; more colons are an IPv6 address, unless a "]" closes it.
+  if (key === 'host' && /^([^:]*|.*\]):\d+$/.test(value)) {
+    throw new Error(`"host" must not carry a port, got "${value}". Set the port for that host in ~/.ssh/config.`);
+  }
   return value;
 }
 
@@ -50,9 +54,13 @@ const validTarget = (t) => t && typeof t === 'object' && (typeof t.name === 'str
 export function loadConfig(dir) {
   const file = configPath(dir);
   if (!fs.existsSync(file)) return null;
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+    throw new Error(`Cannot read ${file} (${err.code ?? err.message}).`);
+  }
   let config;
   try {
-    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+    config = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (err) {
     throw new Error(`${file} is not valid JSON (${err.message}). Fix or delete it, then run "install".`);
   }

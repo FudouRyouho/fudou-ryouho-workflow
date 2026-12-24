@@ -4,7 +4,7 @@ import { loadConfig } from './config.js';
 import { runStatus } from './status.js';
 import { runFlow } from './flow.js';
 import { jsonResult } from './json-output.js';
-import { gitAt } from './status-common.js';
+import { gitAt, rethrowNoGit } from './status-common.js';
 import { key, validName, load, save, inspect, candidate, describe, select, resolveProject } from './registry.js';
 
 function discover(registry, roots, apply) {
@@ -45,7 +45,7 @@ function report(result, json, log) {
 export function openCheckout(dir, folder) {
   let root;
   try { root = fs.realpathSync(gitAt(path.resolve(folder), 'rev-parse', '--show-toplevel')); }
-  catch { throw new Error('Expected a Git checkout.'); }
+  catch (error) { rethrowNoGit(error); throw new Error('Expected a Git checkout.'); }
   const info = inspect(root);
   const project = { name: candidate(root, info).name, path: root };
   let registry;
