@@ -71,7 +71,7 @@ Case B (GitHub repository exists):
 - Never use `git clone --bare`: it does not set the fetch refspec.
 - On the hub: `git init --bare --initial-branch=<default> <hub>`, then in `<hub>`: `git remote add github https://github.com/<gh-user>/<name>.git`, `git fetch github`, `git branch <default> github/<default>`.
 - On the PC: `git remote set-url origin <host>:projects/<name>/<name>.git`, `git fetch origin`, `git branch -vv`.
-- If the repository already used Engram, delete `.git/engram-project-identity.json` after repointing `origin`. A project with `.engram/config.json` is not affected.
+- Engram identity: when `.engram/config.json` is absent, write `{"project_name": "<name>"}` in it and add `/.engram/config.json` to `.git/info/exclude`. Verify with `fudou-ryouho-workflow doctor engram --project <path>`.
 - Check `.gitignore` before the first `git add`: private files stay private only because they are never committed.
 
 Then, both cases:
@@ -84,7 +84,7 @@ Then, both cases:
 
 - `.unison-paths` lists literal paths, one per line. A glob such as `design/*` matches nothing and fails silently.
 - Always pass `-path .unison-paths` so the manifest travels too.
-- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`. Add project-specific patterns.
+- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`, and the `.env` and Claude patterns of the command below. Add project-specific patterns.
 - Never use `-prefer`. In `-batch` mode a conflict is skipped: report it, resolve by hand.
 - Never list a path if `git ls-files <path>` prints anything. A tracked path belongs to Git: `git rm --cached` first, then `.gitignore`.
 - Never use `<hub>` or a deploy clone as the Unison replica. The replica is `~/projects/<name>/sync`.

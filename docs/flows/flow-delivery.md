@@ -10,7 +10,7 @@ so that nobody composes those lines by hand.
 |---|---|
 | `flow push` | Pushes the current branch to the hub. |
 | `flow publish` | `flow push`, then from the hub to GitHub. |
-| `flow pull` | On the hub, default branch and tags from GitHub; then the PC fast-forwards and switches to it. |
+| `flow pull` | On the hub, default branch and tags from GitHub; then the PC fast-forwards and switches to it. Files the update removed from disk are listed with the `git restore` command that brings each back, untracked. |
 | `flow merge <pr> --head <commit>` | `gh pr merge` from the PC, only for the audited commit. The repository is read from the hub's `github` remote. |
 | `project flow push\|publish\|pull [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
 

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { currentProject, gitAt, hubDirectory, quote, ssh, sshOptions } from './status-common.js';
@@ -189,6 +190,14 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
   const contains = (commit, ancestor) => {
     try { git('merge-base', '--is-ancestor', ancestor, commit); return true; } catch { return false; }
   };
+  // Files this update takes off the disk: tracked in a commit it leaves, deleted in the tip.
+  const top = git('rev-parse', '--show-toplevel');
+  const onDisk = file => fs.existsSync(path.join(top, file));
+  const leaving = new Map();
+  for (const source of [git('rev-parse', 'HEAD'), ...(has() ? [git('rev-parse', 'refs/heads/' + branch)] : [])]) {
+    const gone = git('diff', '--no-renames', '--diff-filter=D', '--name-only', '-z', source, tip, '--');
+    for (const file of gone.split('\0').filter(Boolean)) if (onDisk(file)) leaving.set(file, source);
+  }
   let state = 'updated';
   if (!has()) {
     git('switch', '--no-overwrite-ignore', '-c', branch, tip);
@@ -207,7 +216,8 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
       throw error;
     }
   }
-  return { commit: git('rev-parse', 'HEAD'), state };
+  const removed = [...leaving].filter(([file]) => !onDisk(file)).map(([file, source]) => ({ file, source }));
+  return { commit: git('rev-parse', 'HEAD'), state, ...(removed.length && { removed }) };
 }
 
 // The hub publishes and then answers where both sides ended up.
@@ -232,6 +242,10 @@ function print(result, log) {
   }
   log('Hub: ' + result.hub);
   log(result.pc ? 'PC: ' + result.pc : 'GitHub: ' + result.github);
+  for (const { file, source } of result.removed ?? []) {
+    log('Removed from disk: ' + file);
+    log(`  recover it, untracked, with: git restore --source=${source.slice(0, 7)} --worktree -- ${/[$`"]/.test(file) ? quote(file) : `"${file}"`}`);
+  }
   if (result.error) log('Error: ' + result.error);
 }
 
@@ -285,7 +299,7 @@ export function runFlow(args, io) {
       const [target, tip] = answer;
       try {
         const done = updateCheckout({ branch: target, tip, from: branch, cwd: cwd ?? process.cwd(), env: pushEnv(env), remote: flowPush });
-        Object.assign(result, { commit: done.commit, pc: done.state });
+        Object.assign(result, { commit: done.commit, pc: done.state, ...(done.removed && { removed: done.removed }) });
         result.branch = target;
       } catch (error) {
         Object.assign(result, { pc: 'failed', error: 'PC update failed: ' + reason(error) });

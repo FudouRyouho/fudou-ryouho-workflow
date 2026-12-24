@@ -88,7 +88,9 @@ function fixture(t) {
     const out = lines.join('\n');
     assert.equal(actual, code, out);
     assert.match(out, pattern);
-    if (!combined) assert.doesNotMatch(out, /AGENTS\.md|context\.md|odd\/|design\/|GitHub|---->|<----/);
+    // Only the two Git exclusion errors name paths: the owner needs them to fix it.
+    const rest = out.replace(/^ *Files +Not checked — .*(tracked by|not ignored by) Git: .*$/m, '');
+    if (!combined) assert.doesNotMatch(rest, /AGENTS\.md|context\.md|odd\/|design\/|GitHub|---->|<----/);
     assert.equal(snapshot(root), before);
     return out;
   }
@@ -115,7 +117,11 @@ test('tracked private paths and missing history are not a clean result', async t
   await f.check(2, /history/i);
   fs.writeFileSync('context.md', 'private');
   f.git('add', '-f', 'context.md');
-  await f.check(2, /tracked/i);
+  await f.check(2, /tracked by Git: context\.md/);
+  f.git('rm', '-q', '--cached', 'context.md');
+  fs.writeFileSync('.unison-paths', fs.readFileSync('.unison-paths', 'utf8') + 'loose\n');
+  fs.writeFileSync(f.remote, fs.readFileSync('.unison-paths'));
+  await f.check(2, /not ignored by Git: loose/);
   assert.equal(f.previews(), 0);
 });
 
@@ -136,11 +142,12 @@ test('study: clean, excluded, mixed, repeat, deletion and no file details', real
   fs.mkdirSync('odd/node_modules');
   fs.writeFileSync('odd/node_modules/a', 'ignored');
   fs.writeFileSync('outside', 'not selected');
+  fs.writeFileSync('odd/.env.local', 'SECRET=1');
   await f.check(0, /Files +Synchronized/);
   fs.appendFileSync('.gitignore', '!design/public.txt\n');
   fs.writeFileSync('design/public.txt', 'not ignored');
   const before = f.previews();
-  await f.check(2, /not ignored by Git/);
+  await f.check(2, /not ignored by Git: design\/public\.txt/);
   assert.equal(f.previews(), before);
   fs.unlinkSync('design/public.txt');
   fs.writeFileSync('local notes/new file', 'PC addition');

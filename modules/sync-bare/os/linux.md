@@ -10,5 +10,7 @@ unison "$PWD" \
   -ui text -batch \
   -servercmd <unison-remote> \
   -sshargs "-o BatchMode=yes" \
-  -ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'
+  -ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*' \
+  -ignore 'Name .env' -ignore 'Name .env.*' \
+  -ignore 'Regex (.*/)?\.claude/settings[^/]*\.json' -ignore 'Regex (.*/)?\.claude/worktrees'
 ```
