@@ -36,12 +36,19 @@ export function validateSetting(key, raw) {
     return n;
   }
   if (key === 'unisonRemote' || key === 'hubHome') {
+    if (key === 'hubHome' && value?.startsWith('~')) {
+      throw new Error(`"hubHome" must be a full path on the hub, such as /home/you, got "${raw}".`);
+    }
     if (!/^(\/|~)/.test(value ?? '')) {
       throw new Error(`"${key}" must be an absolute POSIX path on the hub, got "${raw}". In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 or answer the prompt instead of passing the flag.`);
     }
     return value;
   }
   if (!value) throw new Error(`"${key}" must not be empty.`);
+  // A single colon and digits is a port; more colons are an IPv6 address.
+  if (key === 'host' && /^[^:]*:\d+$/.test(value)) {
+    throw new Error(`"host" must not carry a port, got "${value}". Set the port for that host in ~/.ssh/config.`);
+  }
   return value;
 }
 
@@ -50,9 +57,13 @@ const validTarget = (t) => t && typeof t === 'object' && (typeof t.name === 'str
 export function loadConfig(dir) {
   const file = configPath(dir);
   if (!fs.existsSync(file)) return null;
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+    throw new Error(`Cannot read ${file} (${err.code ?? err.message}).`);
+  }
   let config;
   try {
-    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+    config = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (err) {
     throw new Error(`${file} is not valid JSON (${err.message}). Fix or delete it, then run "install".`);
   }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { gitAt } from './status-common.js';
+import { gitAt, rethrowNoGit } from './status-common.js';
 import { writeFileAtomic } from './atomic-write.js';
 
 export const key = s => process.platform === 'win32' ? s.toLowerCase() : s;
@@ -35,7 +35,7 @@ export function inspect(folder) {
     const [gitDir, common] = gitAt(folder, 'rev-parse', '--path-format=absolute',
       '--git-dir', '--git-common-dir').split(/\r?\n/);
     if (key(gitDir) !== key(common)) return { kind: 'worktree' };
-  } catch { return { kind: 'unavailable' }; }
+  } catch (error) { rethrowNoGit(error); return { kind: 'unavailable' }; }
   let url;
   try { url = gitAt(folder, 'remote', 'get-url', 'origin'); } catch { /* No origin is valid. */ }
   return { kind: 'checkout', url, manifest: fs.existsSync(path.join(folder, '.unison-paths')) };

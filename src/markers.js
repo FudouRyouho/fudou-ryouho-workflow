@@ -10,7 +10,8 @@ const indexesOf = (lines, marker) =>
  * Replace (or append, or remove when content is empty) the block of `id`.
  * Content outside the markers is never touched. Malformed markers are refused.
  */
-export function injectSection(existing, id, content) {
+export function injectSection(existing, id, content, file) {
+  const where = file ? `${file}: ` : '';
   const open = openMarker(id);
   const close = closeMarker(id);
   const body = content.replace(/\r\n/g, '\n').trim();
@@ -23,9 +24,9 @@ export function injectSection(existing, id, content) {
   const opens = indexesOf(lines, open);
   const closes = indexesOf(lines, close);
 
-  if (opens.length > 1 || closes.length > 1) throw new Error(`Duplicate markers for "${id}".`);
-  if (opens.length !== closes.length) throw new Error(`Orphan marker for "${id}" (unbalanced).`);
-  if (opens.length === 1 && closes[0] < opens[0]) throw new Error(`Markers for "${id}" are out of order.`);
+  if (opens.length > 1 || closes.length > 1) throw new Error(`${where}Duplicate markers for "${id}".`);
+  if (opens.length !== closes.length) throw new Error(`${where}Orphan marker for "${id}" (unbalanced).`);
+  if (opens.length === 1 && closes[0] < opens[0]) throw new Error(`${where}Markers for "${id}" are out of order.`);
 
   const block = body === '' ? [] : [open, ...body.split('\n'), close];
   let out;

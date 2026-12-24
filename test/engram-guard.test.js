@@ -332,3 +332,28 @@ test('a user variable that stops being readable after writing does not claim not
   assert.doesNotMatch(logs.join('\n'), /Nothing was changed/);
   assert.equal(user.value, installed);
 });
+
+test('uninstall reads a settings.json with a BOM and keeps it', async (t) => {
+  const { home, settings, cli } = fixture(t);
+  withTarget(home, path.join(home, 'rules.md'));
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  fs.writeFileSync(settings, '\uFEFF' + fs.readFileSync(settings, 'utf8'));
+  const { code, text } = await cli(['uninstall']);
+  assert.equal(code, 0, text);
+  const after = fs.readFileSync(settings, 'utf8');
+  assert.equal(after[0], '\uFEFF');
+  assert.deepEqual(JSON.parse(after.slice(1)).permissions.deny, ['Read(.env)']);
+});
+
+test('uninstall names a broken settings.json and writes nothing', async (t) => {
+  const { home, settings, rules, cli } = fixture(t);
+  const target = withTarget(home, path.join(home, 'rules.md'));
+  fs.writeFileSync(target, '<!-- fudou-ryouho-workflow:sync-bare -->\nx\n<!-- /fudou-ryouho-workflow:sync-bare -->\n');
+  await cli(['doctor', 'engram', '--fix'], ['guard', 'yes']);
+  fs.writeFileSync(settings, '{x');
+  const before = [fs.readFileSync(target, 'utf8'), fs.readFileSync(rules, 'utf8')];
+  const { code, text } = await cli(['uninstall']);
+  assert.equal(code, 1, text);
+  assert.ok(text.includes(settings), text);
+  assert.deepEqual([fs.readFileSync(target, 'utf8'), fs.readFileSync(rules, 'utf8')], before);
+});

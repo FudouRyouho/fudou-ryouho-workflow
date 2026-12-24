@@ -22,7 +22,7 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
     if (!fs.existsSync(file)) return { file, status: 'absent' };
     const before = readUtf8(file);
     let after = before;
-    for (const id of MODULE_IDS) after = injectSection(after, id, '');
+    for (const id of MODULE_IDS) after = injectSection(after, id, '', file);
     return { file, after, status: after === before ? 'unchanged' : 'removed' };
   });
 

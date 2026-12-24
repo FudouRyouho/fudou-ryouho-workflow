@@ -28,7 +28,7 @@ export function syncAll({ config, dir, home, env, platform, dryRun, now = new Da
     const exists = fs.existsSync(file);
     const before = exists ? readUtf8(file) : '';
     let after = before;
-    for (const id of MODULE_IDS) after = injectSection(after, id, claude && fileKey(file) === fileKey(claude) ? short : rendered[id]);
+    for (const id of MODULE_IDS) after = injectSection(after, id, claude && fileKey(file) === fileKey(claude) ? short : rendered[id], file);
     return { file, exists, after, status: after === before ? 'unchanged' : exists ? 'updated' : 'created' };
   });
 

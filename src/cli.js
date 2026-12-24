@@ -90,14 +90,17 @@ function parse(args, command, accepts, { positional = false } = {}) {
 export function createAsker(input = process.stdin, output = process.stdout) {
   let rl;
   let lines;
+  let closed = false;
   return {
     async ask(question) {
       if (!rl) {
         rl = readline.createInterface({ input, output, crlfDelay: Infinity });
         lines = rl[Symbol.asyncIterator]();
+        rl.on('close', () => { closed = true; });
       }
-      rl.setPrompt(question);
-      rl.prompt();
+      // Lines already read are still answers, but a closed interface cannot prompt.
+      if (closed) output.write(question);
+      else { rl.setPrompt(question); rl.prompt(); }
       const next = await lines.next();
       return (next.value ?? '').trim();
     },
@@ -232,8 +235,9 @@ export async function main(argv, io = {}) {
       const values = { ...previous?.values, ...opts.values };
       for (const [flag, key] of Object.entries(FLAG_TO_KEY)) {
         if (!values[key]) values[key] = await ask(`${flag.slice(2)}: `);
+        if (!values[key]) throw new Error(`Missing ${flag}: no value was given.`);
       }
-      for (const key of ['unisonRemote', 'hubHome']) validateSetting(key, values[key]);
+      for (const key of ['host', 'unisonRemote', 'hubHome']) validateSetting(key, values[key]);
       let targets = opts.targets.length ? opts.targets : previous?.targets ?? [];
       if (!targets.length) {
         const answer = await ask('Targets (comma separated: claude, or a file path): ');

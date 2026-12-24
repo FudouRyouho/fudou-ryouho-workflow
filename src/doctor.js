@@ -171,7 +171,8 @@ export async function doctor(args, io) {
   const parsed = parse(args);
   if (json && parsed.flag === '--fix') throw new Error('--json cannot be combined with --fix.');
   const config = loadConfig(dir);
-  if (!config?.engram?.mode || config.engram.mode === 'off') {
+  const incomplete = config?.engram?.mode === 'remote' && (!config.engram.remoteBinary || !config.engram.httpEndpoint);
+  if (!config?.engram?.mode || config.engram.mode === 'off' || incomplete) {
     if (json) {
       log(jsonResult(0,{configured:false,mode:config?.engram?.mode ?? null,setup:setupHint(config?.engram).map(line => line.trim())}));
       return 0;
