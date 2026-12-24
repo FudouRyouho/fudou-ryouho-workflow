@@ -85,6 +85,8 @@ test('a host with a port is refused when saved, and a hubHome with ~ is still ac
   await installed(s);
   assert.equal(await s.run(['config', 'set', 'host', 'u@h:22']), 1, s.text());
   assert.ok(s.text().includes('"host"'), s.text());
+  for (const value of ['[::1]:22', 'u@[::1]:22']) assert.equal(await s.run(['config', 'set', 'host', value]), 1, s.text());
+  assert.equal(await s.run(['config', 'set', 'host', 'u@[::1]']), 0, s.text());
   for (const value of ['~/x', '~']) assert.equal(await s.run(['config', 'set', 'hubHome', value]), 0, s.text());
   assert.equal(await s.run(['config', 'set', 'host', 'git@fe80::1']), 0, s.text());
   assert.equal(await s.run(['config', 'set', 'unisonRemote', '~/unison']), 0, s.text());

@@ -42,8 +42,8 @@ export function validateSetting(key, raw) {
     return value;
   }
   if (!value) throw new Error(`"${key}" must not be empty.`);
-  // A single colon and digits is a port; more colons are an IPv6 address.
-  if (key === 'host' && /^[^:]*:\d+$/.test(value)) {
+  // A single colon and digits is a port; more colons are an IPv6 address, unless a "]" closes it.
+  if (key === 'host' && /^([^:]*|.*\]):\d+$/.test(value)) {
     throw new Error(`"host" must not carry a port, got "${value}". Set the port for that host in ~/.ssh/config.`);
   }
   return value;
