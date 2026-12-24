@@ -38,7 +38,7 @@ scope, ask for it and stop. The invocation authorizes the steps it names and not
 | After the audit | Report it. Merge only if the invocation already set that condition and it holds. |
 | Commit split or branch name unclear from the criteria | Ask. Otherwise decide. |
 | Work depends on an unmerged branch | Read [stacked.md](stacked.md). |
-| Repository has no hub yet | Read [setup.md](setup.md). |
+| Repository has no hub yet, or this PC is not connected to it | Read [setup.md](setup.md). |
 | The user orders deleting branches | Read [cleanup.md](cleanup.md). |
 | Ignored paths must travel | Read [unison.md](unison.md), only when Unison is ordered. |
 

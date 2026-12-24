@@ -6,8 +6,8 @@ function check({ name, path: folder }, env, identity) {
   if (!fs.existsSync(folder)) return { name, status: 'issue', detail: 'Path missing' };
   try {
     return { name, status: 'ok', detail: 'Engram project ' + identity(folder, env) };
-  } catch {
-    return { name, status: 'issue', detail: 'Not verified — Engram would refuse a remote connection' };
+  } catch (error) {
+    return { name, status: 'issue', detail: 'Not verified — Engram would refuse a remote connection. ' + error.message };
   }
 }
 

@@ -16,7 +16,8 @@ export function resolveIdentity(cwd, env = process.env, run = spawnSync) {
     try { data = JSON.parse(result.stdout); } catch { /* No verified identity. */ }
     if (validProject(data?.project) && ['git_remote','config'].includes(data.project_source)) return data.project;
   }
-  throw new Error('No verified Engram identity; refusing remote connection.');
+  if (result.error?.code === 'ENOENT') throw new Error('engram is not in the PATH.');
+  throw new Error('No verified Engram identity; refusing remote connection. Create .engram/config.json in the repository with {"project_name": "<hub repository name>"}.');
 }
 
 export function remoteArgs(config, project) {
@@ -99,8 +100,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const child = spawn('ssh', args, { stdio:'inherit', windowsHide:true });
     child.on('error', () => { process.exitCode = 1; });
     child.on('exit', code => { process.exitCode = code ?? 1; });
-  } catch {
-    process.stderr.write('Engram launcher: verify configuration and repository identity.\n');
+  } catch (error) {
+    // Every message here is raised on this PC; nothing comes from the hub.
+    process.stderr.write(`Engram launcher: ${error.message || 'verify configuration and repository identity.'}\n`);
     process.exitCode = 2;
   }
 }
