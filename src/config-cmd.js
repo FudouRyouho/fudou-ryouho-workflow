@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { configPath, loadConfig, saveConfig, setting, SETTING_KEYS, validateSetting } from './config.js';
-import { resolveTarget } from './targets.js';
+import { fileKey, refuseDirectory, resolveTarget } from './targets.js';
 import { optionValue } from './option-value.js';
 import { resolveKeep } from './backup.js';
 import { jsonResult, jsonError } from './json-output.js';
@@ -61,9 +61,11 @@ export function targetCommand(args, { dir, home, env, log }) {
     const target = targetFrom(rest);
     if (!target) return null;
     const resolved = where(target);
-    const index = config.targets.findIndex((t) => where(t) === resolved);
+    const same = (t) => fileKey(where(t)) === fileKey(resolved);
+    const index = config.targets.findIndex(same);
     if (sub === 'add') {
       if (index >= 0) { log(`Target already configured: ${resolved}`); return 0; }
+      refuseDirectory(resolved);
       config.targets.push(target);
       saveConfig(dir, config);
       log(`added: ${resolved}`);
@@ -71,7 +73,7 @@ export function targetCommand(args, { dir, home, env, log }) {
       return 0;
     }
     if (index < 0) { log(`Error: Target not configured: ${resolved}`); return 1; }
-    config.targets.splice(index, 1);
+    config.targets = config.targets.filter((t) => !same(t));
     saveConfig(dir, config);
     log(`removed: ${resolved}`);
     log('The rules block already written there is left in place.');
