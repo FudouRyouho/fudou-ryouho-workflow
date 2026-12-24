@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { currentProject, gitAt, ssh, sshOptions } from './status-common.js';
 
 const manifest = '.unison-paths';
-const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*'];
+const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*', 'Name .env', 'Name .env.*',
+  'Regex (.*/)?\\.claude/settings[^/]*\\.json', 'Regex (.*/)?\\.claude/worktrees'];
 const blocked = reason => ({ code: 2, files: 'Not checked — ' + reason });
 
 // The first few are enough to act on.

@@ -84,7 +84,7 @@ Then, both cases:
 
 - `.unison-paths` lists literal paths, one per line. A glob such as `design/*` matches nothing and fails silently.
 - Always pass `-path .unison-paths` so the manifest travels too.
-- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`. Add project-specific patterns.
+- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`, and the `.env` and Claude patterns of the command below. Add project-specific patterns.
 - Never use `-prefer`. In `-batch` mode a conflict is skipped: report it, resolve by hand.
 - Never list a path if `git ls-files <path>` prints anything. A tracked path belongs to Git: `git rm --cached` first, then `.gitignore`.
 - Never use `<hub>` or a deploy clone as the Unison replica. The replica is `~/projects/<name>/sync`.

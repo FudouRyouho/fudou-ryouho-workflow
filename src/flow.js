@@ -195,7 +195,7 @@ function updateCheckout({ branch, tip, from, cwd, env, remote }) {
   const onDisk = file => fs.existsSync(path.join(top, file));
   const leaving = new Map();
   for (const source of [git('rev-parse', 'HEAD'), ...(has() ? [git('rev-parse', 'refs/heads/' + branch)] : [])]) {
-    const gone = git('diff', '--find-renames', '--diff-filter=D', '--name-only', '-z', source, tip, '--');
+    const gone = git('diff', '--no-renames', '--diff-filter=D', '--name-only', '-z', source, tip, '--');
     for (const file of gone.split('\0').filter(Boolean)) if (onDisk(file)) leaving.set(file, source);
   }
   let state = 'updated';
@@ -244,7 +244,7 @@ function print(result, log) {
   log(result.pc ? 'PC: ' + result.pc : 'GitHub: ' + result.github);
   for (const { file, source } of result.removed ?? []) {
     log('Removed from disk: ' + file);
-    log(`  recover it, untracked, with: git restore --source=${source.slice(0, 7)} --worktree -- "${file}"`);
+    log(`  recover it, untracked, with: git restore --source=${source.slice(0, 7)} --worktree -- ${/[$`"]/.test(file) ? quote(file) : `"${file}"`}`);
   }
   if (result.error) log('Error: ' + result.error);
 }

@@ -484,3 +484,24 @@ test('flow pull lists the files it removed from disk and how to recover them', a
   const again = await f.run('pull');
   assert.ok(!again.output.includes('Removed from disk'), again.output);
 });
+
+test('flow pull lists renamed files and quotes names a shell would expand', async t => {
+  const f = fixture(t);
+  const as = ['-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid'];
+  f.local('switch', '-q', 'master');
+  fs.writeFileSync(path.join(f.pc, 'old name.md'), 'a note that keeps its content\n');
+  fs.writeFileSync(path.join(f.pc, 'cost$HOME.md'), 'another one\n');
+  f.local('add', 'old name.md', 'cost$HOME.md');
+  f.local(...as, 'commit', '-qm', 'notes');
+  const had = f.local('rev-parse', 'master');
+  f.local('push', '-q', f.hub, 'master');
+  f.local('mv', 'old name.md', 'new name.md');
+  f.local('rm', '-q', 'cost$HOME.md');
+  f.local(...as, 'commit', '-qm', 'rename and delete');
+  f.local('push', '-q', f.github, 'master');
+  f.local('reset', '-q', '--hard', had);
+  const { code, output } = await f.run('pull');
+  assert.equal(code, 0, output);
+  assert.ok(output.includes('Removed from disk: old name.md'), output);
+  assert.ok(output.includes(`--worktree -- 'cost$HOME.md'`), output);
+});

@@ -142,6 +142,7 @@ test('study: clean, excluded, mixed, repeat, deletion and no file details', real
   fs.mkdirSync('odd/node_modules');
   fs.writeFileSync('odd/node_modules/a', 'ignored');
   fs.writeFileSync('outside', 'not selected');
+  fs.writeFileSync('odd/.env.local', 'SECRET=1');
   await f.check(0, /Files +Synchronized/);
   fs.appendFileSync('.gitignore', '!design/public.txt\n');
   fs.writeFileSync('design/public.txt', 'not ignored');

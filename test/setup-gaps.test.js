@@ -17,13 +17,14 @@ test('a project without identity says how to create it, and a missing engram is 
 test('the setup guide creates the identity, covers a second machine and probes what it needs', () => {
   const setup = skill('skill-workflow/setup.md');
   assert.ok(!setup.includes('delete `.git/engram-project-identity.json`'));
+  assert.ok(!setup.includes('-maxdepth'), 'the sync listing must reach every file');
   assert.match(setup, /\.engram\/config\.json/);
   assert.match(setup, /\.git\/info\/exclude/);
   assert.match(setup, /Case C/);
   assert.match(setup, /branch -a -v/);
   assert.match(setup, /find .*sync/);
   assert.match(setup, /\.unison-paths 2>&1/);
-  assert.match(setup, /uniq -di/);
+  assert.match(setup, /uniq -Di/);
 });
 
 test('the Unison guide protects the hub, verifies the files and keeps agent secrets out', () => {

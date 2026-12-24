@@ -16,7 +16,7 @@ when `.unison-paths` exists in the project root and `/.unison-paths` is in `.git
 
 - `.unison-paths` lists literal paths, one per line. A glob such as `design/*` matches nothing and fails silently.
 - Always pass `-path .unison-paths` so the manifest travels too.
-- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`. Add project-specific patterns.
+- Always ignore `-ignore 'Name *.exe' -ignore 'Name node_modules' -ignore 'Name *.sqlite*'`, and the `.env` and Claude patterns of the command below. Add project-specific patterns.
 - Every path must also be ignored by Git: `git check-ignore <path>` prints it. When `.gitignore` must not change, use `.git/info/exclude`.
 - The command leaves out `.env` files, Claude settings and Claude worktrees, so secrets and permissions from another machine do not arrive. Say which ones exist on the other side; the user copies them.
 - Never use `-prefer`. In `-batch` mode a conflict is skipped: report it, resolve by hand.
@@ -33,7 +33,7 @@ Bring the manifest alone, then the data. Add to the command below, where `<root>
 
 ### Verify
 
-The exit code is not proof: two names that differ only in case leave one out and still report 0 failed. Compare the path and size of every file of each entry:
+Files the command ignores appear on one side only; that is not a failure. The exit code is not proof: two names that differ only in case leave one out and still report 0 failed. Compare the path and size of every file of each entry:
 
 ```sh
 ssh <host> 'cd ~/projects/<name>/sync && find <entry> -type f -printf "%p %s\n" | LC_ALL=C sort'
