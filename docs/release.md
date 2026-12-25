@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.11.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.11.1
 ```
 
 ## Versioning
@@ -42,6 +42,13 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.11.1: Unison preview
+
+- `status unison` works when `ssh` is the one Git for Windows ships, which mangled the command sent to the hub and ended in `unrecognized Unison preview`.
+- The preview waits up to 10 minutes instead of 60 seconds, so large projects finish.
+- It compares files as the sync command does.
+- Its failures name the cause: a time limit, an error code or the exit code.
 
 ## v0.11.0: hub setup gaps
 
