@@ -137,6 +137,13 @@ test('unexpected prompts and failures do not imply synchronized replicas', async
     return { status: null, stdout: '', stderr: '', error: { code: 'ETIMEDOUT' } };
   });
   assert.equal(limit, 600000);
+  // Compare as the sync command does: reading every file takes minutes.
+  let sentArgs;
+  await f.check(2, /Not checked/, args => {
+    sentArgs = args;
+    return { status: 3, stdout: '', stderr: '' };
+  });
+  assert.ok(!sentArgs.includes('-fastcheck'), sentArgs.join(' '));
   await f.check(2, /Unison preview failed \(ENOBUFS\)$/, () => ({ status: null, stdout: '', stderr: '', error: { code: 'ENOBUFS' } }));
 });
 

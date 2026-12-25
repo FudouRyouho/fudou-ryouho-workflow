@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { currentProject, gitAt, ssh, sshOptions } from './status-common.js';
 
 const manifest = '.unison-paths';
-// Comparing every file takes minutes on a large project.
+// The first scan of a large project takes minutes.
 const previewLimit = 10 * 60 * 1000;
 const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*', 'Name .env', 'Name .env.*',
   'Regex (.*/)?\\.claude/settings[^/]*\\.json', 'Regex (.*/)?\\.claude/worktrees'];
@@ -136,7 +136,7 @@ function preview({ root, home, env, host, url, binary, paths, run, hubHome }) {
     for (const { name } of archives) fs.copyFileSync(path.join(history, name), path.join(scratch, name));
     const args = ['-root', root.replaceAll('\\', '/'), '-root', 'ssh://' + host + '/' + url,
       '-sshargs', sshOptions.join(' '), '-servercmd', serverCommand(binary, hubHome),
-      '-ui', 'text', '-dumbtty', '-color', 'false', '-log=false', '-fastcheck', 'false',
+      '-ui', 'text', '-dumbtty', '-color', 'false', '-log=false',
       ...paths.flatMap(p => ['-path', p]), ...exclusions.flatMap(p => ['-ignore', p])];
     return summarize(run(args, {
       cwd: root, input: 'L\nq\n', encoding: 'utf8', timeout: previewLimit, maxBuffer: 16 * 1024 * 1024,
