@@ -191,6 +191,8 @@ for (const ssh of [node, msys]) test('Unison SSH invocation reaches the hub unch
   // For a host without a user, Unison invokes sshcmd with the host as argv[1].
   // The stand-in reads that local file instead of opening any connection.
   fs.writeFileSync('hubstub', ssh.stub);
+  // MSYS programs expand wildcards in their arguments against the local folder.
+  fs.writeFileSync('notes (1)', 'a local file that ends like a case pattern');
   let command, sent;
   await f.check(2, /Not checked/, (args, opts) => {
     args[args.indexOf('-root', 1) + 1] = 'ssh://hubstub/replica';

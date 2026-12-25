@@ -78,13 +78,14 @@ else base64 < "$file"; fi
 
 // Unison appends -server to this command, which the hub's login shell runs.
 // No quotes, braces or backslashes: Git's ssh.exe (MSYS) strips them from its
-// own command line before sending it.
+// own command line before sending it, and it expands wildcards against the
+// local folder, so no word may match a file name there.
 function serverCommand(binary, hubHome) {
   // Never load user profiles or locks: work on a copy of the archives.
   return [
     // IFS= keeps an unquoted path with spaces in one word.
     'set -e; umask 077; IFS=;',
-    hubHome === '~' ? 'case x$UNISON in x) src=$HOME/.unison;; *) src=$UNISON;; esac;' : `src=${hubHome}/.unison;`,
+    hubHome === '~' ? 'src=$HOME/.unison; test x$UNISON = x || src=$UNISON;' : `src=${hubHome}/.unison;`,
     'tmp=$(mktemp -d /tmp/frw-unison.XXXXXXXXXX);',
     'cleanup() ( rm -rf -- $tmp ); trap cleanup EXIT;',
     'for file in $src/ar*; do',
