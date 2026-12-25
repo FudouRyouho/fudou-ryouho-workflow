@@ -37,7 +37,7 @@ standard executable, SQLite, node_modules, `.env`, Claude settings and Claude
 worktree exclusions.
 
 The CLI uses noninteractive SSH with the same host verification as `status git`.
-The hub needs a POSIX shell, base64, mktemp and the configured Unison binary.
+The hub needs a POSIX login shell, base64, mktemp and the configured Unison binary.
 Use simple absolute or home-relative hub paths (letters, digits, dots, underscores,
 hyphens and slashes). No changes to SSH configuration are made.
 
