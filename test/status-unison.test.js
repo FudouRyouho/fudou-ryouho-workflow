@@ -129,8 +129,15 @@ test('unexpected prompts and failures do not imply synchronized replicas', async
   const f = fixture(t);
   fs.writeFileSync(path.join(f.archive, 'ar' + 'a'.repeat(32)), 'dummy');
   for (const stdout of ['Press return to continue.', 'unknown output']) {
-    await f.check(2, /Not checked/, () => ({ status: 3, stdout, stderr: 'Terminated!' }));
+    await f.check(2, /Not checked — .*\(exit code 3\)$/, () => ({ status: 3, stdout, stderr: 'Terminated!' }));
   }
+  let limit;
+  await f.check(2, /Unison preview timed out after 600 s$/, (args, opts) => {
+    limit = opts.timeout;
+    return { status: null, stdout: '', stderr: '', error: { code: 'ETIMEDOUT' } };
+  });
+  assert.equal(limit, 600000);
+  await f.check(2, /Unison preview failed \(ENOBUFS\)$/, () => ({ status: null, stdout: '', stderr: '', error: { code: 'ENOBUFS' } }));
 });
 
 test('study: clean, excluded, mixed, repeat, deletion and no file details', real, async t => {
@@ -164,31 +171,41 @@ test('study: clean, excluded, mixed, repeat, deletion and no file details', real
   await f.check(0, /↑ 1 +↓ 2 +Conflicts: 1/);
 });
 
-test('Unison SSH invocation preserves server arguments and isolates the hub archive', real, async t => {
+// Git's ssh.exe parses its command line as MSYS programs do, unlike the Windows ssh.
+const gitSh = process.platform === 'win32' &&
+  path.resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../usr/bin/sh.exe');
+const node = { name: 'a native ssh', sshcmd: process.execPath,
+  stub: "require('fs').writeFileSync('argv.txt', process.argv.slice(2).join('\\n'))" };
+const msys = { name: "Git's ssh", sshcmd: gitSh, stub: 'printf "%s\\n" "$@" > argv.txt', skip: !gitSh || !fs.existsSync(gitSh) };
+
+for (const ssh of [node, msys]) test('Unison SSH invocation reaches the hub unchanged through ' + ssh.name, { ...real, ...(ssh.skip && { skip: 'Git for Windows only' }) }, async t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.archive, 'ar' + 'a'.repeat(32)), 'fixture');
   // For a host without a user, Unison invokes sshcmd with the host as argv[1].
-  // Node reads that local file instead of opening any connection.
-  fs.writeFileSync('hubstub', "require('fs').writeFileSync('argv.json', JSON.stringify(process.argv.slice(2)))");
-  let command;
+  // The stand-in reads that local file instead of opening any connection.
+  fs.writeFileSync('hubstub', ssh.stub);
+  let command, sent;
   await f.check(2, /Not checked/, (args, opts) => {
     args[args.indexOf('-root', 1) + 1] = 'ssh://hubstub/replica';
-    const r = spawnSync('unison', [...args, '-sshcmd', process.execPath], opts);
+    sent = args[args.indexOf('-servercmd') + 1];
+    const r = spawnSync('unison', [...args, '-sshcmd', ssh.sshcmd], opts);
     try {
-      const argv = JSON.parse(fs.readFileSync('argv.json'));
-      command = argv.slice(argv.indexOf('sh')).join(' ');
+      const argv = fs.readFileSync('argv.txt', 'utf8').split('\n').filter(Boolean);
+      command = argv.slice(argv.indexOf('set')).join(' ');
     } finally {
-      fs.rmSync('argv.json', { force: true });
+      fs.rmSync('argv.txt', { force: true });
     }
     return r;
   });
-  assert.match(command, / -server /);
+  assert.ok(command.startsWith(sent + ' -server '), command);
   // /bin/sh stands in for the configured server binary in this fixture.
   const probe = command.slice(0, command.indexOf(' -server ')) +
     ' -c \'test "$UNISON" != "$ORIGINAL" && test -f "$UNISON/ar' + 'a'.repeat(32) +
     '" && echo "$UNISON"\'';
-  assert.equal(f.shell('set -eu; export ORIGINAL="$UNISON"; d=$(' + probe +
-    '); test -n "$d" && test ! -e "$d" && echo cleaned').trim(), 'cleaned');
+  // The history folder holds a space, as a hub path may; forward slashes because
+  // the stand-in hub runs on this PC.
+  assert.equal(f.shell('set -eu; h="$PWD/unison history"; mkdir -p "$h"; touch "$h/ar' + 'a'.repeat(32) +
+    '"; export UNISON="$h" ORIGINAL="$h"; d=$(' + probe + '); test -n "$d" && test ! -e "$d" && echo cleaned').trim(), 'cleaned');
 });
 
 test('combined summary preserves both sections and reports partial evidence', real, async t => {
@@ -228,7 +245,7 @@ test('absolute hubHome keeps the preview inside the configured lab home', async 
     }, log: () => {},
   });
   assert.equal(process.cwd(), prev);
-  assert.match(seen[0], /src="\/tmp\/workflow-lab\/\.unison"/);
+  assert.match(seen[0], /src=\/tmp\/workflow-lab\/\.unison;/);
 });
 
 // `git commit` starts maintenance in the background, and its lock files come and go

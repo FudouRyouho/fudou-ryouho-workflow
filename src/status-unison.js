@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { currentProject, gitAt, ssh, sshOptions } from './status-common.js';
 
 const manifest = '.unison-paths';
+// Comparing every file takes minutes on a large project.
+const previewLimit = 10 * 60 * 1000;
 const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*', 'Name .env', 'Name .env.*',
   'Regex (.*/)?\\.claude/settings[^/]*\\.json', 'Regex (.*/)?\\.claude/worktrees'];
 const blocked = reason => ({ code: 2, files: 'Not checked — ' + reason });
@@ -74,32 +76,35 @@ else base64 < "$file"; fi
   return { paths: files };
 }
 
-// Unison appends -server to this command. Keep the original server process
-// arguments and protocol streams intact. Never load user profiles or locks.
+// Unison appends -server to this command, which the hub's login shell runs.
+// No quotes, braces or backslashes: Git's ssh.exe (MSYS) strips them from its
+// own command line before sending it.
 function serverCommand(binary, hubHome) {
-  // Unison tokenizes servercmd before SSH joins it again. Use explicit
-  // separators, no embedded single quotes or backslash escapes.
-  const script = [
-    'set -eu; umask 077;',
-    hubHome === '~' ? 'src=${UNISON:-"$HOME/.unison"};' : `src="${hubHome}/.unison";`,
+  // Never load user profiles or locks: work on a copy of the archives.
+  return [
+    // IFS= keeps an unquoted path with spaces in one word.
+    'set -e; umask 077; IFS=;',
+    hubHome === '~' ? 'case x$UNISON in x) src=$HOME/.unison;; *) src=$UNISON;; esac;' : `src=${hubHome}/.unison;`,
     'tmp=$(mktemp -d /tmp/frw-unison.XXXXXXXXXX);',
-    'trap "rm -rf -- $tmp" EXIT;',
-    'for file in "$src"/ar*; do',
-    'test -f "$file" && ! test -L "$file" || continue;',
-    'suffix=${file##*/ar};',
-    'case "$suffix" in ""|*[!0-9a-f]*) continue;; esac;',
-    'cp -- "$file" "$tmp/";',
+    'cleanup() ( rm -rf -- $tmp ); trap cleanup EXIT;',
+    'for file in $src/ar*; do',
+    'test -f $file && ! test -L $file || continue;',
+    'case $(basename $file) in ar|ar*[!0-9a-f]*) continue;; esac;',
+    'cp -- $file $tmp/;',
     'done;',
-    'export UNISON="$tmp";',
-    `"${binary}" "$@"`,
+    'export UNISON=$tmp;',
+    binary,
   ].join(' ');
-  return "sh -c '" + script + "' sh";
 }
 
 function summarize({ status, stdout, stderr, error }) {
-  if (error) return blocked(error.code === 'ENOENT' ? 'Unison not installed' : 'Unison preview failed');
+  if (error?.code === 'ENOENT') return blocked('Unison not installed');
+  if (error?.code === 'ETIMEDOUT') return blocked(`Unison preview timed out after ${previewLimit / 1000} s`);
+  if (error) return blocked(`Unison preview failed (${error.code})`);
+  // Never the output itself: it lists private files.
+  const failed = reason => blocked(`${reason} (exit code ${status})`);
   if (/No archive files|Press return to continue|archive files.*not found/i.test(stdout + stderr)) {
-    return blocked('history unavailable or unexpected prompt');
+    return failed('history unavailable or unexpected prompt');
   }
   const clean = /Nothing to do: replicas have (?:not changed|been changed only in identical ways) since last sync\.\s*$/;
   if (status === 0 && clean.test(stderr)) {
@@ -108,12 +113,12 @@ function summarize({ status, stdout, stderr, error }) {
   // L prints all pending actions; q cancels. Exit 3 alone also covers failures.
   const list = stdout.match(/\[[f]?\] L([\s\S]*?)\r?\n[^\n]*\[[f]?\] q\s*$/);
   if (status !== 3 || !list || !/Terminated!\s*$/.test(stderr)) {
-    return blocked('unrecognized Unison preview');
+    return failed('unrecognized Unison preview');
   }
   const actions = { '---->': 0, '<----': 0, '<-?->': 0 };
   for (const row of list[1].trim().split(/\r?\n/)) {
     const arrow = row.trimStart().match(/^(?:[a-zA-Z ]{1,12}\s+)?(---->|<----|<-\?->)\s/)?.[1];
-    if (!arrow) return blocked('unrecognized Unison action');
+    if (!arrow) return failed('unrecognized Unison action');
     actions[arrow]++;
   }
   return { code: 0, up: actions['---->'], down: actions['<----'], conflicts: actions['<-?->'],
@@ -134,7 +139,7 @@ function preview({ root, home, env, host, url, binary, paths, run, hubHome }) {
       '-ui', 'text', '-dumbtty', '-color', 'false', '-log=false', '-fastcheck', 'false',
       ...paths.flatMap(p => ['-path', p]), ...exclusions.flatMap(p => ['-ignore', p])];
     return summarize(run(args, {
-      cwd: root, input: 'L\nq\n', encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024,
+      cwd: root, input: 'L\nq\n', encoding: 'utf8', timeout: previewLimit, maxBuffer: 16 * 1024 * 1024,
       env: { ...env, UNISON: scratch, MSYS_NO_PATHCONV: '1' },
     }));
   } catch { return blocked('cannot inspect isolated Unison history'); }
