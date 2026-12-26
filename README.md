@@ -60,6 +60,7 @@ fudou-ryouho-workflow upgrade
 |---|---|
 | `install` | Asks for your values and targets (`--target claude` or `--file <path>`), saves them and runs a sync. |
 | `project status [name or path] [git or unison]` | [Inspect a project](#inspect-a-project-from-any-directory) from anywhere; add `--json` for structured results. |
+| `project setup [path] [--dry-run]` | [Connect this PC to an existing hub](#connect-this-pc-to-an-existing-hub) and pull its private files. |
 | `project flow push\|publish\|pull [name or path] [--dry-run] [--json]` | `flow` for a registered project or a path, from anywhere. A disabled project selected by name is refused. |
 | `project flow merge <pr> [name or path] --head <commit>` | `flow merge` for a registered project or a path. |
 | `flow merge <pr> --head <commit> [--no-checks]` | Merge a pull request only if its head is the audited commit and every check is green; `--no-checks` accepts one that has no checks. Never deletes a branch. |
@@ -114,6 +115,16 @@ name is a local label, not proof of a remote. If names or origin URLs collide,
 select an absolute path or a path beginning with `./`. Use `--json` for
 machine-readable results without remote URLs; the shape is described in
 [docs/json.md](docs/json.md).
+
+### Connect this PC to an existing hub
+
+For a GitHub clone whose hub repository and `sync` folder already exist:
+
+```sh
+fudou-ryouho-workflow project setup [path] [--dry-run]
+```
+
+It points `origin` to the hub, pulls the paths of the hub `.unison-paths`, compares path and size of every file, writes `.engram/config.json` and registers the project. It asks before writing, so it needs a terminal. The pull only creates files: it never changes the hub or a file of this PC, so it cannot restore what you deleted here, and it warns that the next normal sync deletes that from the hub. An edit of the same size that keeps the date is not detected. `.env` and Claude settings are left out; it prints the `scp` commands. It does not create a hub: use `/skill-workflow` for that.
 
 ### Inspect a project from any directory
 

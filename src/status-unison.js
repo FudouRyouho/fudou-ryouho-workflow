@@ -6,7 +6,7 @@ import { currentProject, gitAt, ssh, sshOptions } from './status-common.js';
 const manifest = '.unison-paths';
 // The first scan of a large project takes minutes.
 const previewLimit = 10 * 60 * 1000;
-const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*', 'Name .env', 'Name .env.*',
+export const exclusions = ['Name *.exe', 'Name node_modules', 'Name *.sqlite*', 'Name .env', 'Name .env.*',
   'Regex (.*/)?\\.claude/settings[^/]*\\.json', 'Regex (.*/)?\\.claude/worktrees'];
 const blocked = reason => ({ code: 2, files: 'Not checked — ' + reason });
 
@@ -16,7 +16,7 @@ function named(paths) {
   return list.slice(0, 5).join(', ') + (list.length > 5 ? ` and ${list.length - 5} more` : '');
 }
 
-function parse(bytes) {
+export function parseManifest(bytes) {
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return null; }
   const paths = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
@@ -36,7 +36,7 @@ function checkManifests(root, host, remote, transport) {
   } catch (e) {
     return blocked(e.code === 'ENOENT' ? 'local manifest missing' : 'local manifest unreadable');
   }
-  const paths = parse(local);
+  const paths = parseManifest(local);
   if (!paths) return blocked('invalid local manifest');
 
   let response;
@@ -51,7 +51,7 @@ else base64 < "$file"; fi
   } catch { return blocked('hub manifest unreadable or hub unavailable'); }
   if (response === 'missing') return blocked('hub manifest missing');
   const other = Buffer.from(response, 'base64');
-  if (response === 'invalid' || other.toString('base64') !== response.replace(/\s/g, '') || !parse(other)) {
+  if (response === 'invalid' || other.toString('base64') !== response.replace(/\s/g, '') || !parseManifest(other)) {
     return blocked('invalid hub manifest');
   }
   if (!local.equals(other)) return { ...blocked('manifest mismatch'), state: 'Divergent' };
