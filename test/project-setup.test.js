@@ -227,3 +227,39 @@ test('a Unison that did not finish is a failure', async t => {
   assert.match(output, /did not finish/);
   assert.equal(f.has('.engram'), false);
 });
+
+test('names with parentheses are reported whole, and a PC-only one is not a gap', real, async t => {
+  const f = fixture(t);
+  f.write(f.sync, 'odd/c (1).txt', 'hub');
+  f.write(f.pc, 'odd/c (1).txt', 'pc copy');
+  f.write(f.pc, 'odd/mine (2).txt', 'only here');
+  const { code, output } = await f.run();
+  assert.equal(code, 1);
+  assert.match(output, /odd\/c \(1\)\.txt \(skipped\)/);
+  assert.doesNotMatch(output, /mine/);
+});
+
+test('a rerun works after the hub branch has advanced', real, async t => {
+  const f = fixture(t);
+  assert.equal((await f.run()).code, 0);
+  const other = path.join(f.root, 'other');
+  f.git(f.root, 'clone', '-q', '--no-local', f.bare, other);
+  f.commit(other, 'hub moved');
+  f.git(other, 'push', '-q', 'origin', 'master');
+  const { code, output } = await f.run();
+  assert.equal(code, 0, output);
+});
+
+test('an entry tracked on the hub stops before origin changes', async t => {
+  const f = fixture(t);
+  const other = path.join(f.root, 'other');
+  f.git(f.root, 'clone', '-q', '--no-local', f.bare, other);
+  f.write(other, 'notes.md', 'tracked there');
+  f.git(other, 'add', 'notes.md');
+  f.commit(other, 'track it');
+  f.git(other, 'push', '-q', 'origin', 'master');
+  const { code, output } = await f.run();
+  assert.equal(code, 1);
+  assert.match(output, /tracked by Git on the hub: notes\.md/);
+  assert.equal(f.origin(), github);
+});

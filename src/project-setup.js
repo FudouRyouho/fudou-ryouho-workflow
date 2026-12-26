@@ -114,19 +114,19 @@ function exclude(root, lines) {
   writeFileAtomic(file, before + (before && !before.endsWith('\n') ? '\n' : '') + lines.join('\n') + '\n');
 }
 
-function connect({ root, url, branch, tip, env, remote }) {
-  const options = { cwd: root, env };
-  remote(['fetch', url, 'refs/heads/' + branch], options);
+// Gets the hub branch, and why the setup must not go on. Writes no branch and no origin.
+function fetchHub({ root, from, branch, tip, paths, connected, env, remote }) {
+  remote(['fetch', from, 'refs/heads/' + branch], { cwd: root, env });
+  const tracked = gitAt(root, 'ls-tree', '-r', '--name-only', '-z', tip, '--', ...paths.map(p => ':(literal)' + p));
+  if (tracked) return 'Manifest entries tracked by Git on the hub: ' + named(tracked.split('\0').filter(Boolean));
+  if (connected) return null;
   const contains = (commit, ancestor) => {
     try { gitAt(root, 'merge-base', '--is-ancestor', ancestor, commit); return true; } catch { return false; }
   };
   let local;
   try { local = gitAt(root, 'rev-parse', '--verify', '--quiet', 'refs/heads/' + branch); } catch { /* no local branch yet */ }
-  if (local && !contains(tip, local) && !contains(local, tip)) {
-    throw new Error('Local ' + branch + ' and the hub have diverged. origin was not changed.');
-  }
-  gitAt(root, 'remote', 'set-url', 'origin', url);
-  remote(['fetch', 'origin'], options);
+  return local && !contains(tip, local) && !contains(local, tip)
+    ? 'Local ' + branch + ' and the hub have diverged. origin was not changed.' : null;
 }
 
 // Unison pulls, allowed only to create files on this PC and nothing on the hub.
@@ -144,14 +144,17 @@ function pull({ root, host, url, binary, paths, env, run }) {
 }
 
 // What Unison did not do. A file that only this PC has is not a gap.
-function unfinished({ stderr = '', error }) {
+function unfinished({ status, stderr = '', error }) {
   if (error) return ['Unison did not finish (' + error.code + ').'];
   const emptied = /completely emptied in one replica:\s*\n((?:\s*'.*'.*\n)+)/.exec(stderr);
   if (emptied) return [...emptied[1].matchAll(/'(.*)'/g)].map(m => m[1] + ' (emptied on one side)');
   if (!/Synchronization (complete|incomplete) at|Nothing to do:/.test(stderr)) return ['Unison did not finish.'];
-  return [...stderr.matchAll(/^\s*(skipped|failed|partially transferred): (.+?)(?: \(([^\n]*))?\r?$/gm)]
-    .filter(([, , , why]) => !why?.startsWith('would create a file with nocreation'))
-    .map(([, kind, file]) => file + ' (' + kind + ')');
+  const lines = [...stderr.matchAll(/^\s*(skipped|failed|partially transferred): (.+?)\r?$/gm)];
+  // 2 and 3 are failures: with no line naming one, the output was not understood.
+  if (status > 1 && !lines.length) return ['Unison did not finish (exit code ' + status + ').'];
+  return lines.filter(([, , rest]) => !rest.includes(' (would create a file with nocreation'))
+    // The reason is the last parenthesis, which may continue on the next line; names have their own.
+    .map(([, kind, rest]) => rest.replace(/ \([^()]*\)?$/, '') + ' (' + kind + ')');
 }
 
 function different(root, files) {
@@ -233,9 +236,14 @@ export async function projectSetup(args, io) {
     return 1;
   }
 
-  if (!connected) connect({ root, url: remoteUrl, branch: hub.branch, tip: hub.tip, env: { ...env, GIT_SSH_COMMAND: ['ssh', ...sshOptions].join(' ') }, remote: setupGit });
-  const tracked = gitAt(root, 'ls-tree', '-r', '--name-only', '-z', hub.tip, '--', ...found.paths.map(p => ':(literal)' + p));
-  if (tracked) { log('Manifest entries tracked by Git on the hub: ' + named(tracked.split('\0').filter(Boolean))); return 1; }
+  const gitEnv = { ...env, GIT_SSH_COMMAND: ['ssh', ...sshOptions].join(' ') };
+  const refused = fetchHub({ root, from: connected ? 'origin' : remoteUrl, branch: hub.branch, tip: hub.tip,
+    paths: found.paths, connected, env: gitEnv, remote: setupGit });
+  if (refused) { log(refused); return 1; }
+  if (!connected) {
+    gitAt(root, 'remote', 'set-url', 'origin', remoteUrl);
+    setupGit(['fetch', 'origin'], { cwd: root, env: gitEnv });
+  }
   exclude(root, found.paths.filter(entry => !ignored(root, found.directories.has(entry) ? entry + '/' : entry)).map(entry => '/' + entry));
 
   const answer = pull({ root, host, url: sync, binary: unisonRemote.replace(/^~/, '$HOME'), paths: found.paths, env, run: setupUnison });
@@ -258,7 +266,7 @@ export async function projectSetup(args, io) {
   log('Pulled and verified: ' + found.files.length + ' files.');
   if (found.private.length) {
     log('Copy these yourself:');
-    for (const file of found.private) log('  scp ' + quote(host + ':' + sync + '/' + file) + ' ' + quote(file));
+    for (const file of found.private) log('  scp ' + quote(host + ':' + sync + '/' + file) + ' ' + quote(path.join(root, file)));
   }
   return 0;
 }
