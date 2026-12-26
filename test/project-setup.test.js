@@ -112,7 +112,7 @@ test('dry run shows the plan and writes nothing', async t => {
   const { code, output } = await f.run('--dry-run');
   assert.equal(code, 0, output);
   assert.match(output, /would point origin to lab@hub:projects\/study\/study\.git/);
-  assert.match(output, /4 files/);
+  assert.match(output, /3 files/);
   assert.match(output, /Not on the hub: gone/);
   assert.match(output, /odd\/\.env/);
   assert.deepEqual(f.calls, ['ssh']);
@@ -262,4 +262,34 @@ test('an entry tracked on the hub stops before origin changes', async t => {
   assert.equal(code, 1);
   assert.match(output, /tracked by Git on the hub: notes\.md/);
   assert.equal(f.origin(), github);
+});
+
+test('the messages say what changes, what differs and what was done', real, async t => {
+  const f = fixture(t);
+  f.git(f.pc, 'remote', 'set-url', 'origin', 'https://token@github.com/someone/study.git');
+  let { output } = await f.run('--dry-run');
+  assert.match(output, /would point origin to \S+ \(now github\.com\/someone\/study\)/);
+  assert.doesNotMatch(output, /token/);
+  assert.match(output, /On the hub: 3 files, 14 B/);
+  assert.match(output, /Dry run: nothing was changed\./);
+
+  f.git(f.pc, 'remote', 'set-url', 'origin', github);
+  ({ output } = await f.run());
+  assert.match(output, /Pulled 3 new files; 3 verified\./);
+  ({ output } = await f.run());
+  assert.match(output, /Nothing new to pull; 3 verified\./);
+
+  f.write(f.sync, '.unison-paths', 'odd\nnotes.md\nextra\n');
+  const result = await f.run();
+  assert.equal(result.code, 1);
+  assert.match(result.output, /Only on the hub: extra/);
+  assert.match(result.output, /Only on this PC: gone/);
+  assert.match(result.output, /scp 'lab@hub:projects\/study\/sync\/\.unison-paths' '.*\.unison-paths'/);
+});
+
+test('a hub without a manifest says where to put it', async t => {
+  const f = fixture(t);
+  fs.rmSync(path.join(f.sync, '.unison-paths'));
+  const { output } = await f.run();
+  assert.match(output, /lab@hub:projects\/study\/sync, one path per line/);
 });

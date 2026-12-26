@@ -19,6 +19,8 @@ const excluded = file => file.split('/').some(part => /\.exe$|\.sqlite|^node_mod
   || /(^|\/)\.claude\/(settings[^/]*\.json|worktrees)(\/|$)/i.test(file);
 
 const named = list => [...new Set(list)].join(', ');
+const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+const amount = bytes => bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
 
 function parse(args) {
   const dryRun = args.includes('--dry-run');
@@ -32,8 +34,11 @@ function hubProject({ host, hubHome }, root) {
   let origin = '';
   try { origin = gitAt(root, 'remote', 'get-url', 'origin'); } catch (error) { rethrowNoGit(error); }
   const github = /github\.com[:/][^/]+\/([\w][\w.-]*?)(?:\.git)?\/?$/.exec(origin)?.[1];
-  if (github) return { name: github, connected: false, origin };
-  try { return { name: currentProject(host, hubHome, 'setup', root, 'project setup').name, connected: true, origin }; }
+  if (github) {
+    const owner = /github\.com[:/]([^/]+)\//.exec(origin)[1];
+    return { name: github, connected: false, from: 'github.com/' + owner + '/' + github };
+  }
+  try { return { name: currentProject(host, hubHome, 'setup', root, 'project setup').name, connected: true }; }
   catch (error) {
     rethrowNoGit(error);
     throw new Error('Expected origin to be a GitHub repository or the configured hub.');
@@ -76,13 +81,26 @@ function collisions(files) {
   return [...seen.values()].filter(same => same.length > 1).flat();
 }
 
+// Which entries differ, and how to take the hub copy.
+function differs(local, entries, remoteSync) {
+  const mine = parseManifest(fs.readFileSync(local)) ?? [];
+  const only = (label, list) => list.length ? ['Only ' + label + ': ' + named(list)] : [];
+  return ['The .unison-paths of this PC differs from the hub one.',
+    ...only('on the hub', entries.filter(e => !mine.includes(e))),
+    ...only('on this PC', mine.filter(e => !entries.includes(e))),
+    'To take the hub copy, then run setup again:',
+    '  scp ' + quote(remoteSync + '/' + MANIFEST) + ' ' + quote(local)].join('\n');
+}
+
 // What the hub holds for this manifest, and why the pull must not start.
-function inspectHub(root, hub) {
+function inspectHub(root, hub, remoteSync) {
   const entries = hub.manifest && parseManifest(hub.manifest);
-  if (!entries) return { problem: 'The hub has no usable .unison-paths in its sync folder.' };
+  if (!entries) {
+    return { problem: 'The hub has no usable .unison-paths. Write it in ' + remoteSync + ', one path per line, and run setup again.' };
+  }
   const local = path.join(root, MANIFEST);
   if (fs.existsSync(local) && !fs.readFileSync(local).equals(hub.manifest)) {
-    return { problem: 'The .unison-paths of this PC differs from the hub one. Make them equal and run setup again.' };
+    return { problem: differs(local, entries, remoteSync) };
   }
   const paths = [MANIFEST, ...entries];
   const listed = hub.files.filter(f => paths.some(entry => under(f.path, entry)) && !excluded(f.path));
@@ -201,7 +219,7 @@ export async function projectSetup(args, io) {
   try { root = path.resolve(gitAt(cwd, 'rev-parse', '--show-toplevel')); }
   catch (error) { rethrowNoGit(error); throw new Error('Run project setup inside a Git checkout.'); }
   const { host, hubHome, unisonRemote } = config;
-  const { name, connected } = hubProject(config, root);
+  const { name, connected, from } = hubProject(config, root);
   if (typeof host !== 'string' || !/^(?:[\w.][\w.-]*@)?[\w][\w.-]*$/.test(host)) throw new Error('Configure a valid hub host before running project setup.');
   if (!safe(hubHome) || !safe(unisonRemote)) throw new Error('Configure valid hubHome and unisonRemote paths.');
 
@@ -217,18 +235,21 @@ export async function projectSetup(args, io) {
     log('No hub for ' + name + '. Nothing was changed. Create it with /skill-workflow.');
     return 1;
   }
-  const found = inspectHub(root, hub);
+  const found = inspectHub(root, hub, host + ':' + sync);
   if (found.problem) { log(found.problem); return 1; }
 
-  const size = found.files.reduce((sum, f) => sum + f.size, 0);
+  // The manifest travels with the files but is not one of the user's.
+  const files = found.files.filter(f => f.path !== MANIFEST);
+  const size = files.reduce((sum, f) => sum + f.size, 0);
   log('Project: ' + name);
   log('Folder: ' + root);
-  log(connected ? 'origin already points to the hub' : (dryRun ? 'would point' : 'will point') + ' origin to ' + remoteUrl);
+  log(connected ? 'origin already points to the hub'
+    : (dryRun ? 'would point' : 'will point') + ' origin to ' + remoteUrl + ' (now ' + from + ')');
   log('Manifest: ' + found.entries.join(', '));
-  log('On the hub: ' + found.files.length + ' files, ' + (size / 1048576).toFixed(1) + ' MB');
+  log('On the hub: ' + count(files.length, 'file') + ', ' + amount(size));
   if (found.absent.length) log('Not on the hub: ' + named(found.absent));
   if (found.private.length) log('Left out, copy them yourself: ' + named(found.private));
-  if (dryRun) return 0;
+  if (dryRun) { log('Dry run: nothing was changed.'); return 0; }
 
   if (!interactive) { log('project setup needs an interactive terminal to confirm. Nothing was changed.'); return 1; }
   if ((await ask('Connect this PC and pull these files? Type yes to confirm: ')).trim() !== 'yes') {
@@ -246,6 +267,7 @@ export async function projectSetup(args, io) {
   }
   exclude(root, found.paths.filter(entry => !ignored(root, found.directories.has(entry) ? entry + '/' : entry)).map(entry => '/' + entry));
 
+  const missing = files.filter(f => !fs.existsSync(path.join(root, f.path))).length;
   const answer = pull({ root, host, url: sync, binary: unisonRemote.replace(/^~/, '$HOME'), paths: found.paths, env, run: setupUnison });
   if (answer.error?.code === 'ENOENT') { log('Unison is not installed on this PC.'); return 1; }
   const skipped = unfinished(answer);
@@ -263,7 +285,7 @@ export async function projectSetup(args, io) {
     try { (io.setupIdentity ?? resolveIdentity)(root, env); }
     catch (error) { log('Warning: ' + error.message); }
   }
-  log('Pulled and verified: ' + found.files.length + ' files.');
+  log((missing ? 'Pulled ' + count(missing, 'new file') : 'Nothing new to pull') + '; ' + files.length + ' verified.');
   if (found.private.length) {
     log('Copy these yourself:');
     for (const file of found.private) log('  scp ' + quote(host + ':' + sync + '/' + file) + ' ' + quote(path.join(root, file)));
