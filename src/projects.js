@@ -3,6 +3,7 @@ import path from 'node:path';
 import { loadConfig } from './config.js';
 import { runStatus } from './status.js';
 import { runFlow } from './flow.js';
+import { projectSetup } from './project-setup.js';
 import { jsonResult } from './json-output.js';
 import { gitAt, rethrowNoGit } from './status-common.js';
 import { key, validName, load, save, inspect, candidate, describe, select, resolveProject } from './registry.js';
@@ -93,8 +94,13 @@ export function projectCommand(args, io) {
   const [action, ...rest] = args.filter(a => a !== '--json');
   if (action === 'status') return projectStatus(rest, { ...io, json });
   if (action === 'flow') return projectFlow(rest, { ...io, json });
+  if (action === 'setup') {
+    if (json) throw new Error('project setup has no --json output.');
+    const config = loadConfig(dir);
+    return projectSetup(rest, { ...io, config: { ...config?.values, engramMode: config?.engram?.mode } });
+  }
   const registry = load(dir);
-  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | flow push|publish|pull|merge'); };
+  const usage = () => { throw new Error('Usage: project list | show <name|path> | add [path] [--name alias] | discover [roots...] [--apply] | enable|disable <name|path> | setup [path] [--dry-run] | flow push|publish|pull|merge'); };
   if (action === 'list' && !rest.length) {
     return report({ roots: registry.roots, projects: describe(registry.projects) }, json, log);
   }
