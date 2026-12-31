@@ -23,6 +23,8 @@ Say in your recommended answer where the decision lands and why, so "yes" settle
 
 "I don't know" is a real answer. Record the decision as **PENDIENTE**, with what would settle it and which branches wait behind it, then keep going on the branches that don't. Never turn it into DESPUÉS or into your own recommendation. A fact you could look up is never PENDIENTE.
 
+An unanswered question is still open: ask it again, never take silence as a yes.
+
 Here the frontier is empty when every branch is settled or waits behind a PENDIENTE. Then close with the goal of the MVP, how the user will know it worked, and the four lists: AHORA, DEJAR PUERTA with its constraints, DESPUÉS, and PENDIENTE with what would settle each. If nothing was cut, say so and challenge AHORA once more before closing.
 
 List any document that still contradicts what was agreed. Then ask the user to confirm the understanding is shared. Only after that, as a separate question, offer to save it to `odd/decisions/mvp-<name>.md`, with the user's own words next to each decision they back. Confirming the MVP is not an order to build it.
