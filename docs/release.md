@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.11.1
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.12.0
 ```
 
 ## Versioning
@@ -42,6 +42,14 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.12.0: project setup
+
+- New: `project setup [path] [--dry-run]` connects a GitHub clone to a hub that already exists, pulls the paths of the hub `.unison-paths`, compares path and size, writes `.engram/config.json` and registers the project.
+- It does not create hubs: use `/skill-workflow`.
+- The pull only creates files on this PC. It does not restore what you deleted here, and it warns that the next normal sync deletes that from the hub.
+- `.env` and Claude settings are left out; it prints the `scp` commands.
+- The `/skill-workflow` setup guide now offers the command. After updating, run `sync`.
 
 ## v0.11.1: Unison preview
 
