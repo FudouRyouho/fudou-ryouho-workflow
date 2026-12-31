@@ -42,7 +42,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `config` | `config-cmd.js` | `path`, `show`, `get`, `set`. |
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
-| `project` | `projects.js` | Registry, `project status` and `project flow`. |
+| `project` | `projects.js`, `project-setup.js` | Registry, `project status`, `project flow`, and `project setup`, which connects this PC to an existing hub and pulls its private files. |
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
 | `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
@@ -87,9 +87,10 @@ flowchart LR
 ## 2. Layers and modules
 
 Imports flow down the layers. Same-layer imports are limited to these:
-`projects.js` uses `status.js` and `flow.js`, `uninstall.js` uses `sync.js` (module ids),
+`projects.js` uses `status.js`, `flow.js` and `project-setup.js`, `uninstall.js` uses `sync.js` (module ids),
 `sync.js` and `uninstall.js` use `skill.js`,
 `flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
+`project-setup.js` uses `status-common.js`, `status-unison.js`, `registry.js` and `engram-launcher.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
 `engram-guard.js` uses `markers.js`,
 and the `design/` modules only use each other, `version.js`, the config, path,
@@ -115,6 +116,7 @@ flowchart TB
     projectsjs["projects.js"]
     statusjs["status.js"]
     flowjs["flow.js"]
+    setupjs["project-setup.js"]
     designcmd["design/command.js"]
   end
   subgraph L3["Checks and services"]
@@ -159,6 +161,7 @@ flowchart TB
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-guard`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
 | `engram-save.js` | Commands | `engram save`: sends a file to the hub memory through the remote MCP. | `config`, `engram-launcher` |
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
+| `project-setup.js` | Commands | `project setup`: hub detection, connection, create-only pull and its verification. |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `option-value`, `status-common` |
 | `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp`, `json-output` |

@@ -60,7 +60,7 @@ Then, cases A and B:
 2. Write `.unison-paths`.
 3. Sync only the manifest first, show its list, then sync the data.
 
-Case C (the hub exists, this PC is not connected). Nothing here writes the hub repository:
+Case C (the hub exists, this PC is not connected). Offer the user `fudou-ryouho-workflow project setup <path>`, which does these steps and asks them to confirm in a terminal; do not run it yourself. Otherwise follow them. Nothing here writes the hub repository:
 
 1. On the PC: `git remote set-url origin <host>:projects/<name>/<name>.git` (`git remote add` when there is none), `git fetch origin`, `git branch -vv`, then `git rev-list --left-right --count <default>...origin/<default>`. Report a divergence and stop.
 2. Take `.unison-paths` from the hub: never propose a new one over it. Pull only the manifest first ([unison.md](unison.md)).

@@ -33,6 +33,7 @@ Usage:
   fudou-ryouho-workflow project status [name|path] [git|unison] [--json]
   fudou-ryouho-workflow project flow push|publish|pull [name|path] [--dry-run] [--json]
   fudou-ryouho-workflow project flow merge <pr> [name|path] --head <commit> [--no-checks] [--dry-run] [--json]
+  fudou-ryouho-workflow project setup [path] [--dry-run]  Connect this PC to a hub that already exists and pull its private files
   fudou-ryouho-workflow project list | show <name|path> | add [path] [--name alias]
   fudou-ryouho-workflow project discover [roots...] [--apply] | enable|disable <name|path>  [--json]
   fudou-ryouho-workflow status [--path <checkout>] [--json]  Combined Git and Unison summary; no sync
@@ -138,7 +139,7 @@ export async function main(argv, io = {}) {
     }
     if (cmd === 'doctor') return await doctor(rest.filter((a) => a !== '--json'), { ...io, dir, home, env, log, ask, json: rest.includes('--json') });
     if (cmd === 'engram') return await engramCommand(rest, { ...io, dir, env, log });
-    if (cmd === 'project') return projectCommand(rest, { ...io, dir, home, env, log });
+    if (cmd === 'project') return await projectCommand(rest, { ...io, dir, home, env, log, ask, interactive });
     if (cmd === 'flow') {
       const args = rest.filter((a) => a !== '--json');
       return runFlow(args, { ...io, env, log, config: loadConfig(dir)?.values ?? {}, json: rest.includes('--json') });
