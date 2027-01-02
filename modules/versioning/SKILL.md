@@ -34,7 +34,7 @@ Run only when the user invokes `/versioning`. It decides **what the number means
 | `release` without written rules | Say so and start with `define`. |
 | Rules exist and the user wants to change them | Follow [define.md](define.md) only for the part that changes, and say what it means for versions already out. |
 
-Rules may live in `docs/versioning.md`, `docs/release.md`, the README or a contributing guide. Look before concluding that there are none.
+Rules may live in `docs/versioning.md`, `docs/release.md`, the README or a contributing guide. Before concluding that there are none, look in the other local branches and worktrees too, uncommitted files included. Rules found there are a draft until they reach the default branch: say where they are and what is missing, and don't define them again.
 
 ## Output Contract
 
