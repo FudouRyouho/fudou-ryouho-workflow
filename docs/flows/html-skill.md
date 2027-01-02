@@ -36,13 +36,17 @@ Notes:
 
 ## Dependencies
 
-Simple pages need nothing else. Highlighted code and diagrams need the npm
-dependencies of `packages/generator`, and diagrams also need Chrome, Edge or
-Chromium. This CLI does not install them: that belongs to html-skill, whose
-skill asks before running `npm install` in the copy.
+There is nothing to install. The engines for highlighted code and diagrams are
+part of the release, in `packages/generator/vendor/`, and the copy takes about
+11 MB. Diagrams also need an installed Chrome, Edge or Chromium.
 
-Building again keeps them while the copy is right. Moving the pin, or repairing
-a changed copy, replaces the folder, so they have to be installed again.
+html-skill asks for Node 24 or later, while this CLI runs on Node 22.
+
+The page that checks a new copy has highlighted code but no diagram, so the
+build needs no browser and does not check the diagram engine.
+
+Moving the pin, or repairing a changed copy, replaces the folder. A
+`node_modules` left from html-skill v0.1.1 goes with it and is not needed.
 
 ## Install
 

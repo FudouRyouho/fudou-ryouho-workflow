@@ -18,7 +18,7 @@ name: html-skill
 2. For a starting layout, copy \`assets/example/\`.
 4. From the html-skill repository root run:
    \`node packages/generator/cli.mjs <dir>/page.json <output.html>\`
-6. Code needs the dependencies of \`packages/generator\`; ask before running \`npm install\` there.
+6. Code needs no install step: the dependencies of \`packages/generator\` ship in its \`vendor/\` folder.
 
 - \`assets/example/\`: a working page to copy.
 - \`assets/themes.png\`: every theme, drawn.
@@ -92,6 +92,19 @@ check('html build refuses a generator that succeeds without writing the page', a
   assert.equal(await s.run(['html', 'build']), 1);
   assert.match(s.text(), /wrote no page/);
 }, { 'packages/generator/cli.mjs': '' });
+
+check('html build checks a highlighted code block with the engine of the copy', async (s) => {
+  const before = process.env.WLG_HIGHLIGHT_JS_DIR;
+  process.env.WLG_HIGHLIGHT_JS_DIR = path.join(s.root, 'elsewhere');
+  try { await s.ok('html', 'build'); } finally {
+    if (before === undefined) delete process.env.WLG_HIGHLIGHT_JS_DIR; else process.env.WLG_HIGHLIGHT_JS_DIR = before;
+  }
+}, { 'packages/generator/cli.mjs': `import { dirname, join } from "node:path";
+if (process.env.WLG_HIGHLIGHT_JS_DIR) throw new Error("engine from elsewhere");
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const parts = read(process.argv[2]).components.map((file) => read(join(dirname(process.argv[2]), file)));
+if (!parts.some((part) => part.type === "code" && part.language !== "plaintext")) throw new Error("no highlighted code");
+${CLI}` });
 
 check('html build fails when the skill text it adapts has changed', async (s) => {
   assert.equal(await s.run(['html', 'build']), 1);
