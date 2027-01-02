@@ -24,6 +24,7 @@ of the responsibility you are touching.
 | Does my Engram setup work, and can it be repaired? | `doctor` | [Engram diagnosis](flows/engram-diagnosis.md) |
 | Send a branch to the hub and to GitHub | `flow` | [Delivery](flows/flow-delivery.md) |
 | Build the design engine from gentle-shell and serve it to an agent | `design` | [Design engine](flows/design-engine.md) |
+| Keep a pinned copy of html-skill and install its skill | `html` | [html-skill](flows/html-skill.md) |
 | Where do values and targets live? | `config`, `target` | [State and files](#3-state-and-files) |
 
 ## 1. Command map
@@ -35,7 +36,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 |---|---|---|
 | `install` | `cli.js`, `sync.js`, `config.js` | Asks for missing values, syncs, then saves the config. |
 | `sync` | `sync.js` | `--dry-run` writes nothing., `journal` |
-| `uninstall` | `uninstall.js` | `--purge` also deletes config, backups and the design engine., `journal` |
+| `uninstall` | `uninstall.js` | `--purge` also deletes config, backups, the design engine and the html-skill copy., `journal` |
 | `backup` | `backup.js` | `backup list`., `journal` |
 | `restore` | `backup.js` | Snapshots the current files first. |
 | `upgrade` | `upgrade.js`, `sync.js` | Check only; `--sync` then syncs. |
@@ -45,6 +46,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `project` | `projects.js`, `project-setup.js` | Registry, `project status`, `project flow`, and `project setup`, which connects this PC to an existing hub and pulls its private files. |
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
 | `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
+| `html` | `html/command.js` | `html build`: fetches the pinned html-skill. `html install\|uninstall`: its skill in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 | `engram` | `engram-save.js` | `engram save`: stores a whole file in the hub memory. |
 
@@ -95,6 +97,7 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `engram-guard.js` uses `markers.js`,
 and the `design/` modules only use each other, the `pinned/` modules, `version.js`,
 the config and path modules for `design install`, and `release.js` for `design check`.
+The `html/` modules only use each other and the `pinned/` modules.
 
 ```mermaid
 flowchart TB
@@ -118,6 +121,7 @@ flowchart TB
     flowjs["flow.js"]
     setupjs["project-setup.js"]
     designcmd["design/command.js"]
+    htmlcmd["html/command.js"]
   end
   subgraph L3["Checks and services"]
     direction LR
@@ -133,6 +137,7 @@ flowchart TB
     engramlauncher["engram-launcher.js"]
     engramguard["engram-guard.js"]
     designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/check.js, install.js, mcp.js, inbox.js, folders.js"]
+    htmlbuild["html/build.js, patches.js, install.js, folders.js"]
     pinned["pinned/source.js, build.js, install.js, folders.js, rename.js"]
   end
   subgraph L4["Foundation"]
@@ -156,7 +161,7 @@ flowchart TB
 | `ui-clack.js` | Entry | Prompt adapter injected into the menu (loaded only for the menu). | none |
 | `sync.js` | Commands | Renders the rules module and injects it into each target. | `atomic-write`, `backup`, `markers`, `paths`, `render`, `skill`, `targets`, `version` |
 | `skill.js` | Commands | Plans the files of the Claude Code skill to write or remove. | `atomic-write`, `paths`, `render`, `targets` |
-| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
+| `uninstall.js` | Commands | Removes the injected block; optional purge of data. | `atomic-write`, `backup`, `design/folders`, `html/folders`, `markers`, `skill`, `sync`, `targets`, `version` |
 | `config-cmd.js` | Commands | `config` and `target` commands. | `backup`, `config`, `option-value`, `targets` |
 | `upgrade.js` | Commands | Release check and local Unison version check. | `release` |
 | `doctor.js` | Commands | Engram diagnosis and confirmed repair; project scopes. | `atomic-write`, `backup`, `config`, `engram-agents`, `engram-guard`, `engram-launcher`, `engram-projects`, `json-output`, `version` |
@@ -175,6 +180,11 @@ flowchart TB
 | `design/folders.js` | Services | The folders of the module in the data directory. | `pinned/folders` |
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
+| `html/command.js` | Commands | `html build`, `install` and `uninstall`. | `html/build`, `html/install` |
+| `html/build.js` | Services | The html-skill pin; copies the release, adapts its skill and checks that it generates a page. | `html/folders`, `html/patches`, `pinned/build`, `pinned/source` |
+| `html/patches.js` | Services | The text replacements that make the skill use the copy from any folder. | none |
+| `html/install.js` | Services | Adds and removes the skill in Claude Code. | `html/folders`, `pinned/install` |
+| `html/folders.js` | Services | The folders of the module in the data directory. | `pinned/folders` |
 | `pinned/source.js` | Services | Fetches a pinned release, checks its commit and reads its files. | `pinned/rename` |
 | `pinned/build.js` | Services | Applies exact text patches, writes a build and swaps it for the previous one. | `pinned/rename` |
 | `pinned/install.js` | Services | Plans and writes marked skills in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `journal`, `targets`, `version` |
@@ -211,6 +221,7 @@ flowchart LR
     reg[("projects.json")]
     bak[("backups/ID/manifest.json")]
     eng[("design/source.git, design/current")]
+    htmlcopy[("html-skill/source.git, html-skill/current")]
   end
   subgraph agents["Agent files"]
     rules["Rules file<br/>~/.claude/CLAUDE.md or --file"]
@@ -245,6 +256,10 @@ flowchart LR
   designmcp -- "tools over stdio" --> agent(["Agent"])
   designmcp -- "canvas on loopback" --> browser(["Browser"])
   design -- "clones the pinned tag" --> shell(["gentle-shell repository"])
+  html([html build]) -- writes --> htmlcopy
+  html -- "clones the pinned tag" --> htmlrepo(["html-skill repository"])
+  htmlcopy -.-> htmlinstall([html install])
+  htmlinstall -- "skill" --> agent
   upgrade([upgrade]) --> releases(["GitHub releases API"])
   github(["GitHub repository"])
   doctorcheck --> http(["Engram HTTP /health"])
@@ -254,7 +269,8 @@ flowchart LR
 Solid arrows write, dotted arrows read. The hub and GitHub are only contacted by
 `flow`, `status git|unison`, `upgrade` and `doctor --remote`; GitHub is never
 queried by `status`, which shows the last known state. `design build` clones
-gentle-shell from GitHub the first time it sees a pin.
+gentle-shell from GitHub the first time it sees a pin, and `html build` does the
+same with html-skill.
 
 ## 4. Menu tree
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sandbox } from './support/design-fixture.js';
+import { sandbox } from './support/pinned-fixture.js';
 
 // Drives the real menu: each prompt takes the next answer, null is Esc.
 function setup(t) {

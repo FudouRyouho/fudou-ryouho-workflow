@@ -7,6 +7,7 @@ import { createSnapshot, ownSnapshotIds, pruneSnapshots, resolveKeep } from './b
 import { MODULE_IDS } from './sync.js';
 import { pruneSkillDirectory, skillRemovalPlan, wantsSkill } from './skill.js';
 import { designFolders } from './design/folders.js';
+import { htmlFolders } from './html/folders.js';
 import { cliVersion as readCliVersion } from './version.js';
 import { createJournal } from './journal.js';
 
@@ -46,14 +47,14 @@ export function uninstallAll({ targets, config, dir, home, env, dryRun, now = ne
 
 /** Delete only what this CLI creates in the data directory, then the directory itself if it is empty. */
 export function purgeDataDir({ dir, dryRun, journal = createJournal() }) {
-  const design = designFolders(dir);
+  const pinned = [designFolders(dir), htmlFolders(dir)];
   const backups = path.join(dir, 'backups');
   // Only this CLI's snapshots go. With nothing else in it, the folder goes whole.
   const snapshots = ownSnapshotIds(dir).map((id) => path.join(backups, id));
   const foreign = fs.existsSync(backups) && (!fs.statSync(backups).isDirectory() || fs.readdirSync(backups).length > snapshots.length);
   const inBackups = foreign ? snapshots : [backups].filter((p) => fs.existsSync(p));
   // config.json goes last: while it is there, a run that stopped halfway can be repeated.
-  const owned = [...inBackups, ...Object.values(design.contents).filter((p) => fs.existsSync(p)),
+  const owned = [...inBackups, ...pinned.flatMap(({ contents }) => Object.values(contents)).filter((p) => fs.existsSync(p)),
     ...[path.join(dir, 'config.json')].filter((p) => fs.existsSync(p))];
   const hadBackups = inBackups.length > 0;
   if (!dryRun) {
@@ -62,7 +63,7 @@ export function purgeDataDir({ dir, dryRun, journal = createJournal() }) {
       journal.write(p, 'deleted', () => fs.rmSync(p, { recursive: true, force: true }));
       if (p === inBackups.at(-1)) journal.backups('deleted');
     }
-    try { fs.rmdirSync(design.root); } catch { /* the same */ }
+    for (const { root } of pinned) try { fs.rmdirSync(root); } catch { /* the same */ }
     try { fs.rmdirSync(dir); owned.push(dir); } catch { /* not empty or already gone: leave it */ }
   }
   return { paths: owned, hadBackups, kept: foreign ? backups : null };

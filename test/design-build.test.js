@@ -8,7 +8,7 @@ import { designFolders } from '../src/design/folders.js';
 import { PIN } from '../src/design/upstream.js';
 import { fetchSource } from '../src/pinned/source.js';
 import { COMMENTS, DESIGN } from '../src/design/mcp.js';
-import { ENGINE, SERVER, sandbox } from './support/design-fixture.js';
+import { ENGINE, SERVER, sandbox } from './support/pinned-fixture.js';
 
 const check = (name, changes, body) => test(name, async () => {
   const s = sandbox(changes);

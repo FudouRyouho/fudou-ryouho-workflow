@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renameFolder } from './rename.js';
 
-function git(args, encoding) {
+function git(args, encoding, input) {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
   // An inherited location would point every command at another repository.
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_NAMESPACE']) delete env[key];
-  return execFileSync('git', args, { encoding, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('git', args, { encoding, env, input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
 }
 
 const reason = (error) => String(error.stderr ?? '').trim().split(/\r?\n/).slice(-3).join(' ') || error.message;
@@ -20,6 +20,20 @@ function tagCommit(repo, tag) {
   }
 }
 
+// One process for many files. Each answer is "<id> blob <size>", a line break,
+// the content and another line break.
+function readAll(repo, names, files) {
+  const output = git(['--git-dir', repo, 'cat-file', '--batch'], undefined, names.map((name) => files.get(name) + '\n').join(''));
+  let at = 0;
+  return new Map(names.map((name) => {
+    const start = output.indexOf(10, at) + 1;
+    const [id, type, size] = output.toString('utf8', at, start).trim().split(' ');
+    if (id !== files.get(name) || type !== 'blob') throw new Error(`Could not read ${name} from ${repo}.`);
+    at = start + Number(size) + 1;
+    return [name, output.subarray(start, at - 1)];
+  }));
+}
+
 // Files are read from the commit, so there is no working copy that could be
 // edited or have its line endings converted. `files` maps each path to its
 // content id, which tells two releases apart without reading them.
@@ -29,7 +43,11 @@ function openRepo(repo, commit) {
     const [meta, file] = entry.split('\t');
     return [file, meta.split(' ')[2]];
   }));
-  return { commit, files, read: (file) => git(['--git-dir', repo, 'cat-file', 'blob', `${commit}:${file}`]) };
+  return {
+    commit, files,
+    read: (file) => git(['--git-dir', repo, 'cat-file', 'blob', `${commit}:${file}`]),
+    readAll: (names) => readAll(repo, names, files),
+  };
 }
 
 function clone({ url, tag, into }) {

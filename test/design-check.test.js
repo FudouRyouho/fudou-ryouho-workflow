@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ENGINE, sandbox } from './support/design-fixture.js';
+import { ENGINE, sandbox } from './support/pinned-fixture.js';
 
 // One upstream repository serves every test; each one publishes its own release.
 const s = sandbox();
