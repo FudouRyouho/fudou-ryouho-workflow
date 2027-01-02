@@ -10,8 +10,8 @@ import { PATCHES } from './patches.js';
 // the commit is what is trusted.
 export const PIN = {
   url: 'https://github.com/FudouRyouho/html-skill.git',
-  tag: 'v0.1.1',
-  commit: '44dd461768c23b3dfe08fbcb6bb2ff310c3e1cf4',
+  tag: 'v0.2.0',
+  commit: '0bbe71bb8be9c65c2f8a4204132fd2ce665923b9',
 };
 
 const CLI = 'packages/generator/cli.mjs';
@@ -47,15 +47,19 @@ function isCopy(dir, files) {
   });
 }
 
-// A page of its own, without code or diagrams: those need dependencies that
-// are not part of the release.
+// A page of its own, with highlighted code but no diagram: a diagram needs an
+// installed browser.
 function smokeTest(stage, work) {
   const dir = fs.mkdtempSync(path.join(work, 'page-'));
   try {
-    fs.writeFileSync(path.join(dir, 'page.json'), JSON.stringify({ title: 'Smoke test', components: ['note.json'] }));
+    fs.writeFileSync(path.join(dir, 'page.json'), JSON.stringify({ title: 'Smoke test', components: ['note.json', 'code.json'] }));
     fs.writeFileSync(path.join(dir, 'note.json'), JSON.stringify({ type: 'note', label: 'Note', kind: 'warning', body: 'It works.' }));
+    fs.writeFileSync(path.join(dir, 'code.json'), JSON.stringify({ type: 'code', language: 'javascript', source: 'const works = true;' }));
     const output = path.join(dir, 'page.html');
-    const { status, stderr, error } = spawnSync(process.execPath, [path.join(stage, CLI), path.join(dir, 'page.json'), output], { encoding: 'utf8', timeout: 60000 });
+    // The engine under test is the one in the copy, not one the user points to.
+    const env = { ...process.env };
+    delete env.WLG_HIGHLIGHT_JS_DIR;
+    const { status, stderr, error } = spawnSync(process.execPath, [path.join(stage, CLI), path.join(dir, 'page.json'), output], { encoding: 'utf8', env, timeout: 60000 });
     if (error || status !== 0) throw new Error(`The generator failed with Node ${process.version}: ${error?.message ?? stderr.trim()}. Nothing was replaced.`);
     if (!fs.existsSync(output) || !fs.readFileSync(output, 'utf8').includes('Smoke test')) throw new Error('The generator wrote no page. Nothing was replaced.');
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }
@@ -66,7 +70,7 @@ export function buildHtml({ dir, log, pin = PIN }) {
   const source = fetchSource({ folders, pin, log });
   const files = copyOf({ source, pin, current: folders.current });
   const built = { dir: folders.current, tag: pin.tag, commit: pin.commit };
-  // Replacing a good copy would only delete the dependencies installed in it.
+  // Replacing a good copy would gain nothing and delete whatever was added to it.
   if (isCopy(folders.current, files)) return { ...built, unchanged: true };
   const stage = workFolder(folders);
   try {
