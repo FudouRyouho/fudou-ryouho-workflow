@@ -21,6 +21,7 @@ name: html-skill
 6. Code needs the dependencies of \`packages/generator\`; ask before running \`npm install\` there.
 
 - \`assets/example/\`: a working page to copy.
+- \`assets/themes.png\`: every theme, drawn.
 `;
 const FILES = {
   LICENSE: 'MIT License\n',
@@ -31,6 +32,7 @@ const FILES = {
   'skills/html-skill/SKILL.md': SKILL,
   'skills/html-skill/references/components.md': '# Components\n',
   'skills/html-skill/assets/example/page.json': '{ "title": "Example" }\n',
+  'skills/html-skill/assets/themes.png': 'the theme sheet',
 };
 const MARK = '<!-- fudou-ryouho-workflow:html -->';
 
@@ -47,7 +49,7 @@ const check = (name, body, changes) => test(name, async () => {
 check('html build copies the pinned release', async (s) => {
   await s.ok('html', 'build');
   assert.deepEqual(s.list(s.built()), ['LICENSE', 'build.json', 'example/page.json', 'packages/generator/cli.mjs', 'packages/generator/package.json',
-    'packages/ui/mark.mjs', 'skills/html-skill/SKILL.md', 'skills/html-skill/references/components.md']);
+    'packages/ui/mark.mjs', 'skills/html-skill/SKILL.md', 'skills/html-skill/references/components.md', 'themes.png']);
   assert.equal(s.read(s.built('packages/generator/cli.mjs')), CLI);
   assert.deepEqual(JSON.parse(s.read(s.built('build.json'))), { tag: 'v1.0.0', commit: s.pin.commit, patches: PATCHES.map((p) => p.id) });
   assert.match(s.text(), /v1\.0\.0/);
@@ -114,7 +116,8 @@ check('html install writes marked files that point to the copy', async (s) => {
   assert.ok(text.includes(`node "${here}/packages/generator/cli.mjs" <dir>/page.json <output.html>`), text);
   assert.ok(text.includes(`dependencies of \`${here}/packages/generator\``), text);
   assert.equal(text.split(`\`${here}/example/\``).length, 3, text);
-  assert.doesNotMatch(text, /repository root|`assets\/example/);
+  assert.ok(text.includes(`\`${here}/themes.png\``), text);
+  assert.doesNotMatch(text, /repository root|`assets\//);
   s.out.length = 0;
   await s.ok('html', 'install');
   assert.match(s.text(), /unchanged/);

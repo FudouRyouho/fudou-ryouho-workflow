@@ -10,19 +10,21 @@ import { PATCHES } from './patches.js';
 // the commit is what is trusted.
 export const PIN = {
   url: 'https://github.com/FudouRyouho/html-skill.git',
-  tag: 'v0.1.0',
-  commit: '6a3986d60bbdf738c0f3d2b1abac90f32e2a8724',
+  tag: 'v0.1.1',
+  commit: '44dd461768c23b3dfe08fbcb6bb2ff310c3e1cf4',
 };
 
 const CLI = 'packages/generator/cli.mjs';
 const SKILL = 'skills/html-skill/';
 const EXAMPLE = SKILL + 'assets/example/';
+const THEMES = SKILL + 'assets/themes.png';
 const REQUIRED = ['LICENSE', CLI, SKILL + 'SKILL.md'];
 
 // Place in the copy of a file of the release; undefined when it is not copied.
 function placeOf(file) {
-  // The example is JSON, which cannot carry the mark of an installed file.
+  // The example and the theme sheet cannot carry the mark of an installed file.
   if (file.startsWith(EXAMPLE)) return 'example/' + file.slice(EXAMPLE.length);
+  if (file === THEMES) return 'themes.png';
   if (file.startsWith(SKILL) && !file.endsWith('.md')) throw new Error(`${file} is not Markdown, so it could not be installed. Nothing was built.`);
   return file === 'LICENSE' || file.startsWith('packages/') || file.startsWith(SKILL) ? file : undefined;
 }

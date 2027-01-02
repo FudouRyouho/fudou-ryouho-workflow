@@ -19,7 +19,7 @@ flowchart TD
   same -- yes --> right
   have -- yes --> right{"Is html-skill/current<br/>already that copy?"}
   right -- yes --> alone["Leave it alone"]
-  right -- no --> stage["Stage a new copy:<br/>packages, skill, example,<br/>apply patches"]
+  right -- no --> stage["Stage a new copy:<br/>packages, skill, example,<br/>theme sheet, apply patches"]
   stage --> smoke{"Does it generate<br/>a page?"}
   smoke -- no --> keep["Drop the stage<br/>the previous copy stays"]
   smoke -- yes --> swap["Replace html-skill/current"]
@@ -48,8 +48,8 @@ a changed copy, replaces the folder, so they have to be installed again.
 
 `html install` writes the skill `html-skill` to Claude Code, in the home folder
 or in `CLAUDE_CONFIG_DIR`. Only its Markdown is installed, because every
-installed file carries a mark and JSON cannot hold one. The example page stays
-in the copy, and the skill points there.
+installed file carries a mark and neither JSON nor an image can hold one. The
+example page and the theme sheet stay in the copy, and the skill points there.
 
 A skill of the same name without the mark is reported as `skipped` and left
 alone. Files that change are saved first, so `restore --latest` undoes the run.

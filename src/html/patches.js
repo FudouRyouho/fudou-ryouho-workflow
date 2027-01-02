@@ -15,4 +15,6 @@ export const PATCHES = [
     find: 'For a starting layout, copy `assets/example/`', replace: 'For a starting layout, copy `{{copy}}/example/`' },
   { id: 'example-reference', file: SKILL,
     find: '- `assets/example/`:', replace: '- `{{copy}}/example/`:' },
+  { id: 'themes', file: SKILL,
+    find: '- `assets/themes.png`:', replace: '- `{{copy}}/themes.png`:' },
 ];
