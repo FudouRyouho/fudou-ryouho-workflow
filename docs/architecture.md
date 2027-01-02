@@ -287,6 +287,7 @@ flowchart LR
   root --> mc["Configuration<br/>config show, config set, targets"]
   root --> mp["Projects"]
   root --> mg["Design<br/>design build, check,<br/>install, uninstall"]
+  root --> mh["HTML pages<br/>html build,<br/>install, uninstall"]
   root --> mx["Uninstall<br/>uninstall --dry-run, uninstall"]
   root --> me["Exit"]
 ```

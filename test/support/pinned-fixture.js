@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -112,4 +113,24 @@ export function sandbox(changes = {}, { files = FILES, name = 'design', io: defa
   });
   const built = (...parts) => path.join(data, name, 'current', ...parts);
   return { root, upstream, data, out, pin, release, run, built, text: () => out.join('\n'), rm: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+// Drives the real menu: each prompt takes the next answer, null is Esc.
+export function menuOf(s) {
+  return async (answers, io = {}) => {
+    const queue = [...answers];
+    const prompts = [];
+    const shown = [];
+    const next = async (options) => {
+      prompts.push(options);
+      assert.ok(queue.length, 'unexpected prompt: ' + options.message);
+      return queue.shift();
+    };
+    const ui = { intro() {}, outro() {}, select: next, confirm: next, text: next, show: (title, text, isError) => shown.push({ title, text, isError }) };
+    assert.equal(await s.run([], { interactive: true, ui, fetchLatest: async () => 'v1.0.0', ...io }), 0);
+    assert.equal(queue.length, 0, 'unused answers: ' + queue.join());
+    const confirms = prompts.filter((prompt) => 'initialValue' in prompt);
+    assert.ok(confirms.every((prompt) => prompt.initialValue === false), 'every question defaults to No');
+    return { prompts, shown, confirms, text: shown.map((row) => row.text).join('\n') };
+  };
 }

@@ -55,4 +55,7 @@ A skill of the same name without the mark is reported as `skipped` and left
 alone. Files that change are saved first, so `restore --latest` undoes the run.
 `html uninstall` removes the marked files and leaves the copy.
 
+The menu runs the same commands under **HTML pages**, and asks before each one
+that writes.
+
 Claude Code is the only agent supported. The copy does not depend on it.

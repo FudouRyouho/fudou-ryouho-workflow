@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PATCHES } from '../src/html/patches.js';
-import { sandbox } from './support/pinned-fixture.js';
+import { menuOf, sandbox } from './support/pinned-fixture.js';
 
 // A small stand-in for html-skill: the same layout and command.
 const CLI = `import { readFileSync, writeFileSync } from "node:fs";
@@ -167,4 +167,28 @@ check('html takes only its own actions and --dry-run where it writes to Claude C
     assert.equal(await s.run(['html', ...args]), 1, args.join(' '));
     assert.match(s.text(), /Usage: fudou-ryouho-workflow html|--json/);
   }
+});
+
+check('the HTML pages menu runs the commands, and Esc or No writes nothing', async (s) => {
+  const menu = menuOf(s);
+  const { prompts } = await menu(['html', null, 'html', 'build', false, 'exit']);
+  assert.ok(prompts[0].options.some((option) => option.value === 'html' && option.label === 'HTML pages'));
+  assert.deepEqual(prompts[1].options.map((option) => option.value), ['build', 'install', 'uninstall']);
+  assert.match(prompts.find((prompt) => /download/i.test(prompt.message)).message, /html-skill/);
+  assert.equal(fs.existsSync(s.data), false);
+
+  const early = await menu(['html', 'install', 'exit']);
+  assert.match(early.text, /html build/);
+  assert.equal(early.confirms.length, 0);
+
+  const refused = await menu(['html', 'build', true, 'html', 'install', false, 'exit']);
+  assert.match(refused.text, /Copied html-skill v1\.0\.0/);
+  assert.match(refused.text, /would be created: .*html-skill/);
+  assert.equal(fs.existsSync(s.skill()), false);
+
+  await menu(['html', 'install', true, 'exit']);
+  assert.ok(fs.existsSync(s.skill('SKILL.md')));
+  await menu(['html', 'uninstall', true, 'exit']);
+  assert.equal(fs.existsSync(s.skill()), false);
+  assert.ok(fs.existsSync(s.built()), 'the copy stays');
 });
