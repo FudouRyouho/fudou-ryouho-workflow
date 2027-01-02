@@ -23,11 +23,11 @@ Let the answer decide what comes next. Ask only what is open and would change th
 By the end these should be clear, whether asked, answered along the way or not needed here:
 
 - **The purpose.** Who looks at the number and what it promises them.
-- **How it evolves.** What raises each number, what needs no version, where it starts, and whether the parts go together or apart. On `0.x`, say where a compatible addition goes. A finished project may need just a name for what exists and one line about fixes.
+- **How it evolves.** What raises each number, what needs no version, where it starts, and whether the parts go together or apart. On `0.x`, say where a compatible addition goes. Say also where the number lives and what ties it to an exact commit, usually a tag: without that, a version is only a name. A finished project may need just a name for what exists and one line about fixes.
 - **What is accepted from the start.** When a version closes, and which tools help with that: milestones, issues, a changelog, a check that the numbers match, CI. Each one solves a problem; recommend it when this project has that problem. If they use milestones, one sentence as the goal, exit criteria that can be checked, and one in progress at a time keep the work focused.
 
 ## Show it before writing
 
-Show the rules as they would be written, as short as the project allows, tried on real changes from its history. If two readings give different numbers, fix the rule. Say what you could not verify and what you assumed.
+Show the rules as they would be written, as short as the project allows, tried on real changes from its history. If a change fits two reasonable readings, show both with that change and the number each one gives, and let them choose. Don't settle it for them. Say what you could not verify and what you assumed.
 
 After the yes, write them to `docs/versioning.md`, or where the project already keeps them, in the language of its documents. Raising a number, creating a changelog or adding a check needs its own yes.

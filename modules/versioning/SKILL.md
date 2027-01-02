@@ -12,10 +12,12 @@ Run only when the user invokes `/versioning`. It decides **what the number means
 ## Hard Rules
 
 - The project's rules win over this skill and over habits from other projects. Never correct them in passing: point out the problem and ask.
+- Reply in the language the user writes in. The command alone does not show it: then use the one their rules ask for, or the one of the documents they read, such as the README.
 - Write for someone who does not version software for a living. Explain a term when they need it to decide, with a real case from this project.
 - Back every claim and recommendation with what you checked, and name it. A document is a clue about the past, not proof of today.
 - Invoking this skill allows read-only queries to the project's own GitHub repository: issues, milestones, releases and tags. If the query fails, say it was not checked.
-- When `origin` is the user's own server and not GitHub, that server may know the repository. Ask before connecting, and do it before giving your reading of the project, since the issues may change it. Name the server and the command. With a yes, run only `ssh <host> 'git -C <path> remote get-url github'`, with the host and path taken from `origin`. With a no, or if it fails, ask which repository it is; don't look for another way in.
+- When `origin` is the user's own server and not GitHub, work out the repository from what is here: the owner in the merge commits and the project name in `origin`. Confirm it before trusting it: a commit already published from here must exist there.
+- Only if that is not enough, the server may know it. Ask before connecting, and do it before giving your reading of the project, since the issues may change it. Name the server and the command. With a yes, run only `ssh <host> 'git -C <path> remote get-url github'`, with the host and path taken from `origin`. With a no, or if it fails, ask which repository it is; don't look for another way in.
 - Never decide the number from commit types alone. They are evidence; the rules and what people notice decide.
 - Propose, give the reason, wait for a yes. Write nothing before it.
 - A published version is never edited or renumbered. Fix it with a new one.
