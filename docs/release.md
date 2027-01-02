@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.14.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.14.1
 ```
 
 ## Versioning
@@ -42,6 +42,15 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.14.1: html-skill v0.2.0
+
+- Changed: `html build` fetches html-skill v0.2.0. Its code and diagram engines come in the release, so there is no `npm install` in the copy. Diagrams still need an installed Chrome, Edge or Chromium.
+- Changed: `html build` also checks that the new copy highlights code. It does not check diagrams.
+- The copy grows from about 1.6 MB to 11 MB. Dependencies installed in the previous copy are deleted with it.
+- html-skill asks for Node 24 or later. Generating pages was checked on Windows with Node 24, not on Linux, macOS or Node 22.
+
+After updating, run `html build` and then `html install` if you use html-skill.
 
 ## v0.14.0: one approval per delivery
 
