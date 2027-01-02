@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.13.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.14.0
 ```
 
 ## Versioning
@@ -42,6 +42,15 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.14.0: one approval per delivery
+
+- New: `flow clean` lists the branches already merged. With names, it deletes them on GitHub, the hub and the PC, and keeps any branch with a copy that holds something not merged.
+- New: `flow release <tag> --commit <commit>` creates the tag and the GitHub release on a merged commit whose checks are green, and brings the tag to the hub and the PC.
+- Changed: `/skill-workflow` stops once, with the branch ready. One yes covers publishing, the pull request, the checks, the merge, the update of the hub and the PC, and the deletion of the branch; for a release, also the tag and the milestone. It asks again only when something fails or changes, something could be lost, or a decision is yours. Only you can start it.
+- Changed: the agent states the criteria and starts working. It waits for you first only when one of them depends on your decision.
+
+After updating, run `sync` to get the new rules and skill, and `skills install` again if you use `/versioning`. On every PC, update before you run `sync`: the new skill needs the new commands.
 
 ## v0.13.0: optional skills
 
