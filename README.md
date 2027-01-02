@@ -64,6 +64,8 @@ fudou-ryouho-workflow upgrade
 | `project flow push\|publish\|pull [name or path] [--dry-run] [--json]` | `flow` for a registered project or a path, from anywhere. A disabled project selected by name is refused. |
 | `project flow merge <pr> [name or path] --head <commit>` | `flow merge` for a registered project or a path. |
 | `flow merge <pr> --head <commit> [--no-checks]` | Merge a pull request only if its head is the audited commit and every check is green; `--no-checks` accepts one that has no checks. Never deletes a branch. |
+| `flow clean [<branch>...] [--path <checkout>] [--dry-run] [--json]` | Without names, lists the branches already merged and deletes nothing. With names, deletes them on GitHub, the hub and the PC. A branch with a copy that holds something not merged is left everywhere. See [delivery flow](docs/flows/flow-delivery.md#clean). |
+| `flow release <tag> --commit <commit> --notes-file <file>\|--generate-notes [--no-checks]` | Creates the tag and the GitHub release on a merged commit whose checks are green, then brings the tag to the hub and the PC. See [delivery flow](docs/flows/flow-delivery.md#release). |
 | `flow pull [--path <checkout>] [--dry-run] [--json]` | Brings the default branch from GitHub to the hub, then fast-forwards the PC and switches to it. |
 | `status` | Inspect Git and Unison together. Each section retains its own evidence; exit 2 if incomplete, 1 if neither can start. |
 | `status unison` | Compare private manifests and preview pending actions. See [Unison status](#inspect-private-synchronization). |

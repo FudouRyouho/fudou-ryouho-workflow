@@ -505,3 +505,249 @@ test('flow pull lists renamed files and quotes names a shell would expand', asyn
   assert.ok(output.includes('Removed from disk: old name.md'), output);
   assert.ok(output.includes(`--worktree -- 'cost$HOME.md'`), output);
 });
+
+// Clean and release need a github.com remote; the scripts still run on the real bare repositories.
+function cleaning(t, { pulls = [] } = {}) {
+  const f = fixture(t);
+  const gh = [];
+  const ssh = f.io.flowSSH;
+  f.io.flowSSH = (...args) => ssh(...args).replaceAll(f.github, 'https://github.com/owner/study.git');
+  f.io.flowGh = args => { gh.push(args); return JSON.stringify(pulls); };
+  // Merged on GitHub with a merge commit, as a pull request leaves it.
+  const merge = async branch => {
+    f.local('switch', '-q', branch);
+    assert.equal((await f.run('publish')).code, 0);
+    const next = f.git(f.github, '-c', 'user.name=Lab', '-c', 'user.email=lab@example.invalid',
+      'commit-tree', '-p', 'master', '-p', branch, '-m', 'merge ' + branch, branch + '^{tree}');
+    f.git(f.github, 'update-ref', 'refs/heads/master', next);
+    assert.equal((await f.run('pull')).code, 0);
+  };
+  const copies = branch => [f.github, f.hub, f.pc].map(repo => f.tip(repo, 'refs/heads/' + branch) !== null);
+  return { ...f, gh, merge, copies };
+}
+
+test('clean without names lists what is merged and deletes nothing', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  f.local('branch', 'feat/open', 'master');
+  f.local('switch', '-q', 'feat/open');
+  f.commit('open work');
+  f.local('switch', '-q', 'master');
+  const result = await f.run('clean');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /merged: feat\/x \(GitHub, hub, PC\)/);
+  assert.match(result.output, /kept: feat\/open — not in master: PC/);
+  assert.match(result.output, /flow clean feat\/x$/m);
+  assert.deepEqual(f.copies('feat/x'), [true, true, true]);
+  assert.doesNotMatch(result.output, /: master/);
+});
+
+test('clean deletes a merged branch on GitHub, the hub and the PC, and only that one', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  f.local('branch', 'feat/other', 'master');
+  const result = await f.run('clean', 'feat/x');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /deleted: feat\/x \(GitHub, hub, PC\)/);
+  assert.deepEqual(f.copies('feat/x'), [false, false, false]);
+  assert.deepEqual(f.copies('feat/other'), [false, false, true]);
+  assert.deepEqual(f.copies('master'), [true, true, true]);
+});
+
+test('clean leaves a branch everywhere when any copy holds something not merged', async t => {
+  for (const where of ['github', 'hub', 'pc']) {
+    const f = cleaning(t);
+    await f.merge('feat/x');
+    f.advance(f[where], 'feat/x');
+    const result = await f.run('clean', 'feat/x');
+    assert.equal(result.code, 2, result.output);
+    assert.match(result.output, /kept: feat\/x — not in master: (GitHub|hub|PC)/);
+    assert.deepEqual(f.copies('feat/x'), [true, true, true], where);
+  }
+});
+
+test('clean keeps the default branch, a checked out branch and the base of an open pull request', async t => {
+  const f = cleaning(t, { pulls: [{ number: 9, baseRefName: 'feat/base' }] });
+  await f.merge('feat/x');
+  f.local('branch', 'feat/base', 'master');
+  f.local('branch', 'feat/tree', 'master');
+  f.local('worktree', 'add', '-q', path.join(f.root, 'tree'), 'feat/tree');
+  const result = await f.run('clean', 'master', 'feat/base', 'feat/tree', 'feat/x');
+  assert.equal(result.code, 2, result.output);
+  assert.match(result.output, /kept: master — the default branch/);
+  assert.match(result.output, /kept: feat\/base — base of open #9/);
+  assert.match(result.output, /kept: feat\/tree — checked out in .*tree/);
+  assert.deepEqual([f.copies('feat/x'), f.copies('master'), f.copies('feat/tree')],
+    [[false, false, false], [true, true, true], [false, false, true]]);
+});
+
+test('clean goes on with the copies that are left, and refuses an unknown name before deleting', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  const unknown = await f.run('clean', 'feat/x', 'feat/typo');
+  assert.equal(unknown.code, 1, unknown.output);
+  assert.match(unknown.output, /No branch named feat\/typo/);
+  assert.deepEqual(f.copies('feat/x'), [true, true, true]);
+  f.git(f.github, 'update-ref', '-d', 'refs/heads/feat/x');
+  const result = await f.run('clean', 'feat/x');
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /deleted: feat\/x \(hub, PC\)/);
+  assert.deepEqual(f.copies('feat/x'), [false, false, false]);
+});
+
+test('clean says where it stopped when the hub copy cannot be deleted', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  f.io.flowPush = () => { throw Object.assign(new Error('git'), { stderr: 'remote rejected' }); };
+  const result = await f.run('clean', 'feat/x', '--json');
+  assert.equal(result.code, 2, result.output);
+  const { ok, data } = JSON.parse(result.output);
+  assert.equal(ok, false);
+  assert.match(data.error, /hub.*remote rejected/i);
+  assert.deepEqual(data.branches, [{ branch: 'feat/x', state: 'partial', copies: ['hub', 'PC'], deleted: ['GitHub'] }]);
+  assert.deepEqual(f.copies('feat/x'), [false, true, true]);
+});
+
+test('clean needs a default branch up to date on the PC, and dry-run runs nothing', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  f.advance(f.github);
+  const stale = await f.run('clean', 'feat/x');
+  assert.equal(stale.code, 1, stale.output);
+  assert.match(stale.output, /flow pull/);
+  f.calls.length = 0;
+  f.gh.length = 0;
+  const dry = await f.run('clean', 'feat/x', '--dry-run');
+  assert.equal(dry.code, 0, dry.output);
+  assert.match(dry.output, /would run: ssh .*fetch --prune github/s);
+  assert.deepEqual([f.calls, f.gh, f.copies('feat/x')], [[], [], [true, true, true]]);
+  assert.equal((await f.run('clean', '--force')).code, 1);
+});
+
+const notes = f => { const file = path.join(f.root, 'notes.md'); fs.writeFileSync(file, 'Notes\n'); return file; };
+
+// GitHub is a stub except for the tag, which the release really creates.
+function releasing(t, { rollup = ready.statusCheckRollup, tag = null, release = null, more = false } = {}) {
+  const f = cleaning(t);
+  const commit = f.tip(f.github, 'refs/heads/master');
+  const gh = [];
+  f.io.flowGh = args => {
+    gh.push(args);
+    if (args[0] === 'release') { f.git(f.github, 'tag', args[2], args[args.indexOf('--target') + 1]); return 'https://github.com/owner/study/releases/tag/' + args[2] + '\n'; }
+    if (args[1] === 'graphql') {
+      return JSON.stringify({ data: { repository: { release,
+        ref: tag && { target: { oid: tag } },
+        object: { statusCheckRollup: rollup && { contexts: { nodes: rollup, pageInfo: { hasNextPage: more } } } } } } });
+    }
+    throw new Error('unexpected gh ' + args.join(' '));
+  };
+  return { ...f, gh, commit, created: () => gh.filter(args => args[0] === 'release') };
+}
+
+test('release tags the merged commit and brings the tag to the hub and the PC', async t => {
+  const f = releasing(t);
+  const result = await f.run('release', 'v0.2.0', '--commit', f.commit, '--notes-file', notes(f));
+  assert.equal(result.code, 0, result.output);
+  const [args] = f.created();
+  assert.deepEqual(args.slice(0, 7), ['release', 'create', 'v0.2.0', '--repo', 'owner/study', '--target', f.commit]);
+  assert.ok(!args.includes('--prerelease'));
+  for (const repo of [f.github, f.hub, f.pc]) assert.equal(f.tip(repo, 'refs/tags/v0.2.0'), f.commit);
+  assert.match(result.output, /Released: v0\.2\.0/);
+  assert.equal(f.current(), 'feat/x');
+});
+
+test('release refuses before creating anything', async t => {
+  const other = 'b'.repeat(40);
+  for (const [options, message] of [
+    [{ rollup: [{ name: 'ci', status: 'IN_PROGRESS' }] }, /Checks pending: ci/],
+    [{ rollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }] }, /Checks failing: ci/],
+    [{ rollup: null }, /no checks.*--no-checks/],
+    [{ more: true }, /more than 100 checks/],
+    [{ tag: other }, /v0\.2\.0 already exists at bbbbbbb/],
+    [{ release: { isDraft: true, url: 'u' } }, /draft/],
+  ]) {
+    const f = releasing(t, options);
+    const result = await f.run('release', 'v0.2.0', '--commit', f.commit, '--notes-file', notes(f));
+    assert.equal(result.code, 1, result.output);
+    assert.match(result.output, message);
+    assert.deepEqual(f.created(), []);
+  }
+});
+
+test('release takes the merge commit, not one of the merged branch or of another branch', async t => {
+  const f = releasing(t);
+  const open = f.tip(f.pc);
+  assert.equal((await f.run('publish')).code, 0);
+  assert.match((await f.run('release', 'v0.2.0', '--commit', open, '--generate-notes')).output, /not one that master was at/);
+  await f.merge('feat/x');
+  const merged = await f.run('release', 'v0.2.0', '--commit', open, '--generate-notes');
+  assert.equal(merged.code, 1, merged.output);
+  assert.match(merged.output, /Use the merge commit/);
+  assert.deepEqual(f.created(), []);
+  const right = await f.run('release', 'v0.2.0', '--commit', f.tip(f.github, 'refs/heads/master'), '--generate-notes');
+  assert.equal(right.code, 0, right.output);
+});
+
+test('release accepts no checks only when told, generates notes and marks a prerelease', async t => {
+  const f = releasing(t, { rollup: null });
+  const result = await f.run('release', 'v1.0.0-rc.1', '--commit', f.commit, '--generate-notes', '--no-checks', '--json');
+  assert.equal(result.code, 0, result.output);
+  const [args] = f.created();
+  assert.ok(args.includes('--prerelease') && args.includes('--generate-notes'));
+  const { data } = JSON.parse(result.output);
+  assert.deepEqual([data.tag, data.commit, data.github, data.hub, data.pc], ['v1.0.0-rc.1', f.commit, 'created', 'synced', 'synced']);
+});
+
+test('release run again only brings the tag', async t => {
+  const f = releasing(t, { release: { isDraft: false, url: 'u' } });
+  f.git(f.github, 'tag', 'v0.2.0', f.commit);
+  const gh = f.io.flowGh;
+  f.io.flowGh = args => args[1] === 'graphql'
+    ? gh(args).replace('"ref":null', '"ref":{"target":{"oid":"' + f.commit + '"}}') : gh(args);
+  const result = await f.run('release', 'v0.2.0', '--commit', f.commit, '--generate-notes');
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(f.created(), []);
+  assert.match(result.output, /already released/);
+  assert.equal(f.tip(f.pc, 'refs/tags/v0.2.0'), f.commit);
+});
+
+test('a release whose tag does not reach the PC is a partial result', async t => {
+  const f = releasing(t);
+  f.commit2 = f.tip(f.pc);
+  f.local('tag', 'v0.2.0', f.commit2);
+  const result = await f.run('release', 'v0.2.0', '--commit', f.commit, '--generate-notes', '--json');
+  assert.equal(result.code, 2, result.output);
+  const { data } = JSON.parse(result.output);
+  assert.deepEqual([data.github, data.hub, data.pc], ['created', 'synced', 'failed']);
+  assert.ok(data.error);
+  assert.equal(f.tip(f.pc, 'refs/tags/v0.2.0'), f.commit2);
+});
+
+test('release checks its arguments, and dry-run runs nothing', async t => {
+  const f = releasing(t);
+  const file = notes(f);
+  for (const args of [[], ['latest', '--commit', f.commit, '--generate-notes'], ['v0.2.0', '--generate-notes'],
+    ['v0.2.0', '--commit', 'abc', '--generate-notes'], ['v0.2.0', '--commit', f.commit],
+    ['v0.2.0', '--commit', f.commit, '--generate-notes', '--notes-file', file],
+    ['v0.2.0', '--commit', f.commit, '--notes-file', file + '.missing']]) {
+    assert.equal((await f.run('release', ...args)).code, 1, args.join(' '));
+  }
+  f.calls.length = 0;
+  const dry = await f.run('release', 'v0.2.0', '--commit', f.commit, '--notes-file', file, '--dry-run');
+  assert.equal(dry.code, 0, dry.output);
+  assert.match(dry.output, /would run: gh release create v0\.2\.0/);
+  assert.deepEqual([f.calls, f.gh], [[], []]);
+});
+
+test('clean deletes nothing when a copy moves after the check', async t => {
+  const f = cleaning(t);
+  await f.merge('feat/x');
+  const list = f.io.flowGh;
+  let moved;
+  f.io.flowGh = args => { moved = f.advance(f.github, 'feat/x'); return list(args); };
+  const result = await f.run('clean', 'feat/x');
+  assert.equal(result.code, 2, result.output);
+  assert.match(result.output, /Deleting on GitHub failed/);
+  assert.equal(f.tip(f.github), moved);
+  assert.deepEqual(f.copies('feat/x'), [true, true, true]);
+});

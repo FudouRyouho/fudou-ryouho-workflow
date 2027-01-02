@@ -1,6 +1,7 @@
 # Flow: delivery
 
-Commands: `flow` (push, publish, pull, merge) and `project flow`. Modules: `flow.js`, `projects.js`, `status-common.js`.
+Commands: `flow` (push, publish, pull, merge, clean, release) and `project flow`.
+Modules: `flow.js`, `flow-clean.js`, `flow-release.js`, `flow-common.js`, `projects.js`, `status-common.js`.
 Back to the [architecture map](../architecture.md).
 
 The responsibility: run the deterministic git and ssh steps that move a branch,
@@ -12,6 +13,8 @@ so that nobody composes those lines by hand.
 | `flow publish` | `flow push`, then from the hub to GitHub. |
 | `flow pull` | On the hub, default branch and tags from GitHub; then the PC fast-forwards and switches to it. Files the update removed from disk are listed with the `git restore` command that brings each back, untracked. |
 | `flow merge <pr> --head <commit>` | `gh pr merge` from the PC, only for the audited commit. The repository is read from the hub's `github` remote. |
+| `flow clean [<branch>...]` | Lists merged branches; with names, [deletes them](#clean) in every copy. |
+| `flow release <tag> --commit <commit>` | [Tags and releases](#release) a merged commit. |
 | `project flow push\|publish\|pull [name\|path]` | The same for a registered project or a path, from any directory. A name must be registered and enabled. |
 
 ```mermaid
@@ -26,7 +29,7 @@ flowchart TD
   hub -- same commit --> done
 ```
 
-- Never forces and never deletes a branch.
+- Never forces. Only `clean` deletes branches, and only the ones named.
 - `merge` refuses a closed, draft or unmergeable pull request, another head,
   and failing or pending checks. A pull request with no checks needs
   `--no-checks`. It does not audit, pull or retarget stacked pull requests: it
@@ -52,3 +55,45 @@ flowchart TD
 
 `hub`: `synced` (it holds GitHub's default branch and tags) or `failed`.
 `pc`: `updated`, `already up to date`, `ahead of the hub`, `not touched` or `failed`.
+
+## Clean
+
+`flow clean` reads every copy of each branch: GitHub and the hub, after a
+`fetch --prune` on the hub, and the PC. Without names it only lists. With names
+it deletes GitHub's copy first, then the hub's and the PC's.
+
+```mermaid
+flowchart TD
+  cmd(["flow clean branch..."]) --> tip{"Does the PC have GitHub's<br/>latest default branch?"}
+  tip -- no --> pull["exit 1: run flow pull"]
+  tip -- yes --> merged{"Every copy contained<br/>in GitHub's default branch?"}
+  merged -- no --> kept["Kept everywhere, with the reason"]
+  merged -- yes --> free{"Default branch, base of an open<br/>pull request, or checked out?"}
+  free -- yes --> kept
+  free -- no --> del["Delete on GitHub, hub, PC"]
+```
+
+- A squash or rebase merge leaves commits that the default branch does not
+  contain, so the branch is kept.
+- Each remote deletion carries the commit that was checked
+  (`--force-with-lease`) and is atomic: if one copy moved meanwhile, that step
+  deletes nothing.
+- A failure stops there. Run it again: it goes on with the copies that are left.
+- A branch checked out in any worktree is kept; removing a worktree is up to you.
+- Exit 0: everything named is gone, or the list was printed. Exit 1: refused,
+  nothing deleted. Exit 2: something named is still there.
+
+## Release
+
+`flow release <tag>` refuses before creating anything when the commit is not one
+the default branch was at (the merge commit, not one of the merged branch), its
+checks are not green, or the tag exists on another commit. A commit without checks needs
+`--no-checks`. A tag with a suffix, such as `v1.0.0-rc.1`, makes a prerelease.
+
+Then `gh release create` makes the tag and the release, and only that tag is
+fetched to the hub and the PC; the checkout stays on its branch. Exit 2 means that
+the release was not confirmed or the tag did not reach a copy: run the same
+command again, and an existing release is not created twice. It does not change
+the version number, close milestones or deploy.
+
+`clean` and `release` are not in `project flow` or the project menu; use `--path`.

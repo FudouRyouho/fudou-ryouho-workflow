@@ -32,8 +32,9 @@ test('doctor engram --fix reads both answers from a pipe', t => {
   }));
   const claude = path.join(home, '.claude.json');
   fs.writeFileSync(claude, '{"mcpServers":{"engram":{"command":"engram","args":["mcp"]}}}');
+  // On Windows the repair starts PowerShell three times, each with its own 15 s limit.
   const result = spawnSync(process.execPath, [bin, 'doctor', 'engram', '--fix'], {
-    input: 'claude\nyes\n', encoding: 'utf8', timeout: 10000,
+    input: 'claude\nyes\n', encoding: 'utf8', timeout: 60000,
     env: { ...process.env, HOME: home, USERPROFILE: home, FUDOU_RYOUHO_WORKFLOW_HOME: data },
   });
   assert.equal(result.status, 0, result.stdout + result.stderr);

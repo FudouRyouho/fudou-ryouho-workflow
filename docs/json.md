@@ -24,6 +24,8 @@
 | `flow push`, `flow publish` | `{ name, branch, commit, destination, uncommitted, hub, github, error? }`; with `--dry-run`, `commands` replaces `hub` and `github` |
 | `project flow push`, `publish`, `pull` | as `flow`; `pull` adds `previous` and `pc` instead of `github` |
 | `flow merge` | `{ name, pr, head, repository, branch, base, merged, stacked, warning?, error? }`; with `--dry-run`, `{ name, pr, head, commands }` |
+| `flow clean` | `{ name, default, branches, error? }`; each branch is `{ branch, state, copies, reason?, deleted? }`, where `state` is `merged`, `kept`, `deleted` or `partial` and `copies` are the ones that exist; with `--dry-run`, `{ name, commands }` |
+| `flow release` | `{ name, tag, commit, repository, github, hub, pc, url, error? }`; with `--dry-run`, `{ name, tag, commit, commands }` |
 | `config show` | the stored config: `{ values, targets, version, ... }` |
 | `doctor` | `{ configured: false, mode, setup }` when Engram is off or unset |
 | `doctor engram` | `{ configured: true, tools, agents, guard, projects, remote }` |

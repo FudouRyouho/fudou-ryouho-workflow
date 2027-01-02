@@ -45,7 +45,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `target` | `config-cmd.js` | `list`, `add`, `remove`. |
 | `status` | `status.js` | Git and Unison only; `--path` selects a checkout. |
 | `project` | `projects.js`, `project-setup.js` | Registry, `project status`, `project flow`, and `project setup`, which connects this PC to an existing hub and pulls its private files. |
-| `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
+| `flow` | `flow.js`, `flow-clean.js`, `flow-release.js` | `push`, `publish`, `pull`, `merge`, `clean`, `release`: the steps that write to the hub, GitHub or the checkout. |
 | `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `html` | `html/command.js` | `html build`: fetches the pinned html-skill. `html install\|uninstall`: its skill in Claude Code. |
 | `skills` | `skills-cmd.js` | `skills install\|uninstall`: `/grilling`, `/grill-mvp` and `/versioning` in Claude Code. |
@@ -93,7 +93,8 @@ flowchart LR
 Imports flow down the layers. Same-layer imports are limited to these:
 `projects.js` uses `status.js`, `flow.js` and `project-setup.js`, `uninstall.js` uses `sync.js` (module ids),
 `sync.js` and `uninstall.js` use `skill.js`,
-`flow.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
+`flow.js` uses `flow-clean.js` and `flow-release.js`, and the three use `flow-common.js`,
+`flow-common.js`, `status-git.js` and `status-unison.js` use `status-common.js`,
 `project-setup.js` uses `status-common.js`, `status-unison.js`, `registry.js` and `engram-launcher.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
 `engram-guard.js` uses `markers.js`,
@@ -120,7 +121,7 @@ flowchart TB
     engramsavejs["engram-save.js"]
     projectsjs["projects.js"]
     statusjs["status.js"]
-    flowjs["flow.js"]
+    flowjs["flow.js, flow-clean.js, flow-release.js"]
     setupjs["project-setup.js"]
     designcmd["design/command.js"]
     htmlcmd["html/command.js"]
@@ -131,7 +132,7 @@ flowchart TB
     markers["markers.js"]
     targets["targets.js"]
     backup["backup.js"]
-    statuscommon["status-common.js"]
+    statuscommon["status-common.js, flow-common.js"]
     registry["registry.js"]
     engramprojects["engram-projects.js"]
     statusgit["status-git.js"]
@@ -172,7 +173,10 @@ flowchart TB
 | `projects.js` | Commands | `project` subcommands: list, add, discover, enable, status, flow. | `config`, `flow`, `json-output`, `registry`, `status`, `status-common` |
 | `project-setup.js` | Commands | `project setup`: hub detection, connection, create-only pull and its verification. |
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
-| `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `option-value`, `status-common` |
+| `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `flow-clean`, `flow-common`, `flow-release`, `json-output`, `option-value`, `status-common` |
+| `flow-clean.js` | Commands | `flow clean`: lists merged branches, or deletes the named ones in every copy. | `flow-common`, `json-output`, `status-common` |
+| `flow-release.js` | Commands | `flow release`: tag and GitHub release of a merged commit. | `flow-common`, `json-output`, `option-value`, `status-common` |
+| `flow-common.js` | Services | What the flow steps share: transports, project and repository checks, check results. | `status-common` |
 | `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp`, `json-output` |
 | `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/smoke`, `design/upstream`, `pinned/build`, `pinned/source` |
 | `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/folders`, `design/patches`, `design/upstream`, `pinned/source`, `release` |
@@ -251,7 +255,7 @@ flowchart LR
   status --> hub(["Hub over SSH"])
   flow([flow]) -- "push, pull" --> hub
   hub -- "publish pushes, pull fetches" --> github
-  flow -- "merge, with gh" --> github
+  flow -- "merge and release, with gh" --> github
   doctorcheck --> engram(["engram binary, local"])
   design([design build]) -- writes --> eng
   eng -.-> designmcp([design mcp])
