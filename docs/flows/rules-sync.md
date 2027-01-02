@@ -1,8 +1,8 @@
 # Flow: rules sync
 
-Commands: `install`, `sync`, `uninstall`, `backup`, `restore`, `upgrade`.
+Commands: `install`, `sync`, `uninstall`, `backup`, `restore`, `upgrade`, `skills`.
 Modules: `cli.js`, `sync.js`, `uninstall.js`, `backup.js`, `markers.js`,
-`render.js`, `targets.js`, `upgrade.js`, `config.js`. Back to the
+`render.js`, `targets.js`, `upgrade.js`, `config.js`, `skills-cmd.js`. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: keep one marker-delimited block of rules inside each agent
@@ -101,3 +101,22 @@ without the CLI marker is reported as skipped and never touched.
 
 With the skill installed, the Claude target gets `modules/sync-bare/rules-claude.md`
 instead of the full rules. The trigger phrases live on only in the other targets.
+
+## Optional skills
+
+`sync` never writes these. `skills install` copies them from `modules/` to the
+`skills` folder of Claude Code, all three together because `/grill-mvp` reads
+`/grilling`:
+
+| Skill | What it does |
+|---|---|
+| `/grilling` | Interviews you about a plan, in rounds. From [mattpocock/skills](../../modules/grilling/UPSTREAM.md), MIT. |
+| `/grill-mvp` | The same interview, to cut an idea down to its MVP. |
+| `/versioning` | Defines the versioning rules of a project, or prepares a release with them. |
+
+Only the user can start them. Every installed file ends with the CLI mark, so an
+update or `skills uninstall` touches only marked files, with a backup first. A
+skill of the same name without the mark is skipped; the others are still
+installed. After updating the CLI, run `skills install` again.
+
+They work without this CLI's data, so `uninstall --purge` leaves them and says so.

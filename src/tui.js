@@ -174,6 +174,14 @@ export async function runMenu({ ui, run, dir, home, env }) {
     return installOrRemove('HTML pages', 'html', action);
   };
 
+  const skills = async () => {
+    const action = await ui.select({ message: 'Skills', options: [
+      { value: 'install', label: 'Install in Claude Code', hint: '/grilling, /grill-mvp and /versioning; shows a preview first' },
+      { value: 'uninstall', label: 'Uninstall from Claude Code' },
+    ] });
+    return action ? installOrRemove('Skills', 'skills', action) : undefined;
+  };
+
   const back = { value: 'back', label: 'Back' };
 
   const statusMenu = async (project) => {
@@ -338,7 +346,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       asked('Engram', await run(args,ui));
     }
   };
-  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, design, html, uninstall };
+  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, design, html, skills, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
@@ -351,6 +359,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       { value: 'projects', label: 'Projects' },
       { value: 'design', label: 'Design' },
       { value: 'html', label: 'HTML pages' },
+      { value: 'skills', label: 'Skills' },
       { value: 'uninstall', label: 'Uninstall' },
       { value: 'exit', label: 'Exit' },
     ] });

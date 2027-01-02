@@ -25,6 +25,7 @@ of the responsibility you are touching.
 | Send a branch to the hub and to GitHub | `flow` | [Delivery](flows/flow-delivery.md) |
 | Build the design engine from gentle-shell and serve it to an agent | `design` | [Design engine](flows/design-engine.md) |
 | Keep a pinned copy of html-skill and install its skill | `html` | [html-skill](flows/html-skill.md) |
+| Add the optional skills that this package ships | `skills` | [Rules sync](flows/rules-sync.md#optional-skills) |
 | Where do values and targets live? | `config`, `target` | [State and files](#3-state-and-files) |
 
 ## 1. Command map
@@ -47,6 +48,7 @@ answers into argv and calls the same commands, so it cannot behave differently.
 | `flow` | `flow.js` | `push`, `publish`, `pull`, `merge`: the steps that write to the hub, GitHub or the checkout. |
 | `design` | `design/command.js` | `design build`: fetches the pinned gentle-shell and builds its design engine and skills. `design check`: compares the pin with the latest release (`--json`). `design mcp`: serves it over stdio. `design install\|uninstall`: the skills and the server in Claude Code. |
 | `html` | `html/command.js` | `html build`: fetches the pinned html-skill. `html install\|uninstall`: its skill in Claude Code. |
+| `skills` | `skills-cmd.js` | `skills install\|uninstall`: `/grilling`, `/grill-mvp` and `/versioning` in Claude Code. |
 | `doctor` | `doctor.js` | Engram diagnosis and repair; `--project`, `--projects` check repository identity. |
 | `engram` | `engram-save.js` | `engram save`: stores a whole file in the hub memory. |
 
@@ -122,6 +124,7 @@ flowchart TB
     setupjs["project-setup.js"]
     designcmd["design/command.js"]
     htmlcmd["html/command.js"]
+    skillscmd["skills-cmd.js"]
   end
   subgraph L3["Checks and services"]
     direction LR
@@ -181,6 +184,7 @@ flowchart TB
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
 | `html/command.js` | Commands | `html build`, `install` and `uninstall`. | `html/build`, `html/install` |
+| `skills-cmd.js` | Commands | `skills install` and `uninstall`: the optional skills of `modules/`. | `paths`, `pinned/install` |
 | `html/build.js` | Services | The html-skill pin; copies the release, adapts its skill and checks that it generates a page. | `html/folders`, `html/patches`, `pinned/build`, `pinned/source` |
 | `html/patches.js` | Services | The text replacements that make the skill use the copy from any folder. | none |
 | `html/install.js` | Services | Adds and removes the skill in Claude Code. | `html/folders`, `pinned/install` |
@@ -260,6 +264,7 @@ flowchart LR
   html -- "clones the pinned tag" --> htmlrepo(["html-skill repository"])
   htmlcopy -.-> htmlinstall([html install])
   htmlinstall -- "skill" --> agent
+  skills([skills install]) -- "optional skills" --> agent
   upgrade([upgrade]) --> releases(["GitHub releases API"])
   github(["GitHub repository"])
   doctorcheck --> http(["Engram HTTP /health"])
@@ -288,6 +293,7 @@ flowchart LR
   root --> mp["Projects"]
   root --> mg["Design<br/>design build, check,<br/>install, uninstall"]
   root --> mh["HTML pages<br/>html build,<br/>install, uninstall"]
+  root --> mk["Skills<br/>skills install, uninstall"]
   root --> mx["Uninstall<br/>uninstall --dry-run, uninstall"]
   root --> me["Exit"]
 ```

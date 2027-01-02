@@ -80,6 +80,7 @@ fudou-ryouho-workflow upgrade
 | `design mcp` | Serves the design tools, the canvas and its inbox to an agent over stdio. The agent starts it. See [design engine](docs/flows/design-engine.md#serve). |
 | `html build` | Fetches a pinned [html-skill](https://github.com/FudouRyouho/html-skill) release, which generates offline HTML pages, into the data directory. See [html-skill](docs/flows/html-skill.md). |
 | `html install\|uninstall [--dry-run]` | Adds or removes the html-skill skill in Claude Code. Needs `html build` first. See [html-skill](docs/flows/html-skill.md#install). |
+| `skills install\|uninstall [--dry-run]` | Adds or removes the optional skills in Claude Code: `/grilling`, `/grill-mvp` and `/versioning`. See [optional skills](docs/flows/rules-sync.md#optional-skills). |
 | `backup list` | Lists the snapshots (newest first) with the files each one holds. |
 | `restore <id>\|--latest [--dry-run]` | Puts the files of a snapshot back at their original paths. It verifies every file against its checksum first and refuses the whole restore on any mismatch. Files that would change are snapshotted first, so a restore can be undone with `restore <id>` of the "pre-restore" snapshot. `--latest` skips those, so repeating it changes nothing. `restore` never removes a file: one that a command created, or that `restore` recreated, stays. `--latest` refuses, naming it, when the newest snapshot is damaged. Works without a config. Run `sync` afterwards if you want the current rules back. |
 | `upgrade [--sync]` | Check only: compares the installed version with the latest GitHub release (prints the install command, never runs it) and the local Unison version with the one in your configured remote path. Never contacts the hub. With `--sync` it then runs `sync`. |
@@ -226,10 +227,13 @@ usage, configuration or repository context. Diagnostics go to stdout.
   Where it is installed, the Claude `CLAUDE.md` gets the short block of
   `modules/sync-bare/rules-claude.md`, which only proposes the skill; other targets keep the
   full rules.
+- `modules/grilling/`, `modules/grill-mvp/` and `modules/versioning/`: the optional skills. Only `skills install` writes them.
 
 ## Credits
 
 The marker-section idea comes from [gentle-ai](https://github.com/Gentleman-Programming/gentle-ai) (MIT), which injects managed sections into agent rule files. This project reimplements the concept in a much smaller form and shares no code with it.
+
+`/grilling` comes from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT); its license is in `modules/grilling/LICENSE.md`.
 
 ## License
 
