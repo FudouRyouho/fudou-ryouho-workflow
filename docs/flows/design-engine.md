@@ -1,8 +1,8 @@
 # Flow: design engine
 
 Command: `design`. Modules: `design/command.js`, `design/upstream.js`,
-`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/rename.js`, `design/folders.js`,
-`design/check.js`, `design/install.js`, `design/mcp.js`, `design/inbox.js`. Back to the
+`design/patches.js`, `design/build.js`, `design/smoke.js`, `design/folders.js`,
+`design/check.js`, `design/install.js`, `design/mcp.js`, `design/inbox.js`, and the shared `pinned/` modules. Back to the
 [architecture map](../architecture.md).
 
 The responsibility: turn a pinned release of

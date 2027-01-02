@@ -93,8 +93,8 @@ Imports flow down the layers. Same-layer imports are limited to these:
 `project-setup.js` uses `status-common.js`, `status-unison.js`, `registry.js` and `engram-launcher.js`,
 `engram-projects.js` uses `registry.js` and `engram-launcher.js`,
 `engram-guard.js` uses `markers.js`,
-and the `design/` modules only use each other, `version.js`, the config, path,
-target and backup modules for `design install`, and `release.js` for `design check`.
+and the `design/` modules only use each other, the `pinned/` modules, `version.js`,
+the config and path modules for `design install`, and `release.js` for `design check`.
 
 ```mermaid
 flowchart TB
@@ -133,6 +133,7 @@ flowchart TB
     engramlauncher["engram-launcher.js"]
     engramguard["engram-guard.js"]
     designbuild["design/build.js, upstream.js, patches.js, smoke.js<br/>design/check.js, install.js, mcp.js, inbox.js, folders.js"]
+    pinned["pinned/source.js, build.js, install.js, folders.js, rename.js"]
   end
   subgraph L4["Foundation"]
     direction LR
@@ -165,16 +166,20 @@ flowchart TB
 | `status.js` | Commands | Composes the status channels and prints them. | `json-output`, `status-git`, `status-unison` |
 | `flow.js` | Commands | `flow push`, `publish`, `pull` and `merge`. | `json-output`, `option-value`, `status-common` |
 | `design/command.js` | Commands | `design build`, `check`, `mcp`, `install` and `uninstall`; loads the server only for `mcp`. | `design/build`, `design/check`, `design/install`, `design/mcp`, `json-output` |
-| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/rename`, `design/smoke`, `design/upstream` |
-| `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/patches`, `design/upstream`, `release` |
+| `design/build.js` | Services | Follows the engine's imports, strips types, applies patches, renders the skills, and replaces the previous build once the new one works. | `design/folders`, `design/patches`, `design/smoke`, `design/upstream`, `pinned/build`, `pinned/source` |
+| `design/check.js` | Services | What the latest release changes in the design files, and which patches stop matching. | `design/build`, `design/folders`, `design/patches`, `design/upstream`, `pinned/source`, `release` |
 | `design/patches.js` | Services | The text replacements that make the canvas and the skill describe this CLI instead of Pi. | none |
-| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `design/folders`, `journal`, `paths`, `targets`, `version` |
-| `design/upstream.js` | Services | The gentle-shell pin; fetches the release and reads its files. | `design/folders`, `design/rename` |
+| `design/install.js` | Services | Adds and removes the skills and the MCP server in Claude Code, with a backup. | `config`, `design/folders`, `paths`, `pinned/install` |
+| `design/upstream.js` | Services | The gentle-shell pin. | none |
 | `design/mcp.js` | Services | The MCP server: both upstream tools, the inbox tool, and the canvas it owns. | `design/folders`, `design/inbox`, `version` |
-| `design/folders.js` | Services | The folders of the module in the data directory; `--purge` deletes what it lists. | none |
+| `design/folders.js` | Services | The folders of the module in the data directory. | `pinned/folders` |
 | `design/inbox.js` | Services | Canvas messages waiting for the agent, in memory. | none |
-| `design/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `design/smoke.js` | Services | Uses a build through its tools and HTTP routes, without a browser. | none |
+| `pinned/source.js` | Services | Fetches a pinned release, checks its commit and reads its files. | `pinned/rename` |
+| `pinned/build.js` | Services | Applies exact text patches, writes a build and swaps it for the previous one. | `pinned/rename` |
+| `pinned/install.js` | Services | Plans and writes marked skills in Claude Code, with a backup. | `atomic-write`, `backup`, `config`, `journal`, `targets`, `version` |
+| `pinned/folders.js` | Services | The folders of a pinned release in the data directory; `--purge` deletes what it lists. | none |
+| `pinned/rename.js` | Services | Renames a new folder, waiting while Windows still holds its files. | none |
 | `option-value.js` | Services | The value that follows an option; refuses a missing one or another option. | none |
 | `journal.js` | Services | What one run has written; a failure halfway reports what changed and the snapshot that undoes it. | none |
 | `markers.js` | Services | Injects, replaces or removes a marker-delimited block. | none |

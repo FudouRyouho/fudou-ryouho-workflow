@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { renameFolder } from '../src/design/rename.js';
-import { fetchSource, PIN } from '../src/design/upstream.js';
+import { renameFolder } from '../src/pinned/rename.js';
+import { designFolders } from '../src/design/folders.js';
+import { PIN } from '../src/design/upstream.js';
+import { fetchSource } from '../src/pinned/source.js';
 import { COMMENTS, DESIGN } from '../src/design/mcp.js';
 import { ENGINE, SERVER, sandbox } from './support/design-fixture.js';
 
@@ -206,7 +208,7 @@ test('design build works with the pinned gentle-shell', { skip: !process.env.FRW
       assert.deepEqual(lines.filter((line) => pi.test(line)), [], file);
     }
     // The MCP tools restate the parameters of the Pi tools; this notices when upstream changes them.
-    const adapter = fetchSource({ dir: s.data, pin: PIN, log() {} }).read('extensions/gentle-design.ts').toString('utf8');
+    const adapter = fetchSource({ folders: designFolders(s.data).contents, pin: PIN, log() {} }).read('extensions/gentle-design.ts').toString('utf8');
     for (const [name, tool] of [['DesignParams', DESIGN], ['DesignCommentsParams', COMMENTS]]) {
       const block = adapter.split(`const ${name} = Type.Object({`)[1].split('\n});')[0];
       assert.deepEqual([...block.matchAll(/^\t(\w+):/gm)].map((m) => m[1]), Object.keys(tool.inputSchema));
