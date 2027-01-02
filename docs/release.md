@@ -7,7 +7,7 @@ GitHub tags and releases. There is no npm registry publication: it needs an acco
 Once the tag is published, install this version:
 
 ```sh
-npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.12.0
+npm install -g github:FudouRyouho/fudou-ryouho-workflow#v0.13.0
 ```
 
 ## Versioning
@@ -42,6 +42,15 @@ A release is outward-facing: it is created only on the owner's explicit order.
 - Releases v0.5.0 and v0.5.1 followed the process above. For each, the packed tarball was installed into an isolated prefix with an isolated home: `install` creates the command, `doctor engram --fix` repairs a broken `.claude.json` keeping its other keys, `restore` returns to the original state and no temporary file is left. v0.5.1 was also driven with piped answers and on a real terminal.
 - CI runs the suite on Windows and Ubuntu with Node 22 and 24; the mode and symbolic link tests are skipped on Windows and covered on Ubuntu.
 - The update path, with v0.7.0: an isolated v0.6.0 installed from GitHub reported the new release, the command it printed installed it, and `sync` migrated the rules.
+
+## v0.13.0: optional skills
+
+- New: `skills install|uninstall [--dry-run]`, also in the menu, adds three skills to Claude Code that only you can start: `/grilling` interviews you about a plan, `/grill-mvp` cuts an idea down to its MVP, and `/versioning` defines a project's versioning rules or prepares a release with them.
+- New: `html build` and `html install|uninstall`, also in the menu, fetch html-skill v0.1.1 and add its skill, which generates offline HTML pages.
+- Both are optional: `sync` never installs them, and a skill of yours with the same name is left alone.
+- `uninstall --purge` also deletes the html-skill copy. It leaves the installed skills and names the command that removes them.
+
+After updating, run `skills install`, or `html build` and then `html install`, for the ones you want.
 
 ## v0.12.0: project setup
 
