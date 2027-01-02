@@ -4,7 +4,9 @@ import path from 'node:path';
 import { compareVersions, defaultFetchLatest, repoSlug } from '../release.js';
 import { COPIED, engineSources, requireStripTypes } from './build.js';
 import { PATCHES } from './patches.js';
-import { downloadRelease, fetchSource, PIN } from './upstream.js';
+import { designFolders } from './folders.js';
+import { PIN } from './upstream.js';
+import { downloadRelease, fetchSource } from '../pinned/source.js';
 
 // Not built, but the MCP tools restate its parameters.
 const ADAPTER = 'extensions/gentle-design.ts';
@@ -37,7 +39,7 @@ export async function checkDesign({ dir, log, fetchLatest, pin = PIN, patches = 
   if (!/^v?\d+(\.\d+)+[\w.-]*$/.test(latest)) throw new Error(`"${latest}" is not a release name this command understands.`);
   if (compareVersions(latest, pin.tag) <= 0) return { latest, newer: false };
   const strip = requireStripTypes(stripTypes);
-  const before = fetchSource({ dir, pin, log });
+  const before = fetchSource({ folders: designFolders(dir).contents, pin, log });
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-design-check-'));
   try {
     log(`Reading ${latest} from ${pin.url}`);

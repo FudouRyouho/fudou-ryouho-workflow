@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createInbox } from '../src/design/inbox.js';
-import { sandbox } from './support/design-fixture.js';
+import { sandbox } from './support/pinned-fixture.js';
 
 const bin = fileURLToPath(new URL('../bin/fudou-ryouho-workflow.js', import.meta.url));
 

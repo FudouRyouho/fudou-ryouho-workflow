@@ -2,29 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sandbox } from './support/design-fixture.js';
+import { menuOf, sandbox } from './support/pinned-fixture.js';
 
-// Drives the real menu: each prompt takes the next answer, null is Esc.
 function setup(t) {
   const s = sandbox();
   t.after(s.rm);
-  const menu = async (answers, io = {}) => {
-    const queue = [...answers];
-    const prompts = [];
-    const shown = [];
-    const next = async (options) => {
-      prompts.push(options);
-      assert.ok(queue.length, 'unexpected prompt: ' + options.message);
-      return queue.shift();
-    };
-    const ui = { intro() {}, outro() {}, select: next, confirm: next, text: next, show: (title, text, isError) => shown.push({ title, text, isError }) };
-    assert.equal(await s.run([], { interactive: true, ui, fetchLatest: async () => 'v1.0.0', ...io }), 0);
-    assert.equal(queue.length, 0, 'unused answers: ' + queue.join());
-    const confirms = prompts.filter((prompt) => 'initialValue' in prompt);
-    assert.ok(confirms.every((prompt) => prompt.initialValue === false), 'every question defaults to No');
-    return { prompts, shown, confirms, text: shown.map((row) => row.text).join('\n') };
-  };
-  return { ...s, menu, skill: path.join(s.root, '.claude', 'skills', 'gentle-design', 'SKILL.md'), settings: path.join(s.root, '.claude.json') };
+  return { ...s, menu: menuOf(s), skill: path.join(s.root, '.claude', 'skills', 'gentle-design', 'SKILL.md'), settings: path.join(s.root, '.claude.json') };
 }
 
 test('the Design menu lists its actions, and Esc or No writes nothing', async (t) => {

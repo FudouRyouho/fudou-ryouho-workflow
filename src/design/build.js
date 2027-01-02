@@ -3,9 +3,10 @@ import nodeModule from 'node:module';
 import path from 'node:path';
 import { designFolders } from './folders.js';
 import { PATCHES } from './patches.js';
-import { renameFolder } from './rename.js';
-import { fetchSource, PIN, workFolder } from './upstream.js';
+import { PIN } from './upstream.js';
 import { smokeTest } from './smoke.js';
+import { patcher, replaceBuild, writeFiles } from '../pinned/build.js';
+import { fetchSource, workFolder } from '../pinned/source.js';
 
 export const ENTRY = 'lib/gentle-design.ts';
 
@@ -30,25 +31,6 @@ function withoutExperimentalWarning(action) {
     if (rest[0] !== 'ExperimentalWarning' && rest[0]?.type !== 'ExperimentalWarning') emit.call(process, warning, ...rest);
   };
   try { return action(); } finally { process.emitWarning = emit; }
-}
-
-function patcher(patches) {
-  const pending = new Set(patches);
-  return {
-    apply(file, text) {
-      for (const patch of patches.filter((p) => p.file === file)) {
-        const parts = text.split(patch.find);
-        if (parts.length !== 2) throw new Error(`Patch "${patch.id}" must match once in ${file}, found ${parts.length - 1} times. Nothing was built.`);
-        text = parts.join(patch.replace);
-        pending.delete(patch);
-      }
-      return text;
-    },
-    touches: (file) => patches.some((p) => p.file === file),
-    finish() {
-      for (const patch of pending) throw new Error(`Patch "${patch.id}" names ${patch.file}, which is not part of the build. Nothing was built.`);
-    },
-  };
 }
 
 // Everything the entry point reaches, so upstream can add or move modules
@@ -101,33 +83,14 @@ function writeBuild({ stage, source, pin, patches, stripTypes }) {
   files.set('LICENSE', source.read('LICENSE'));
   files.set('package.json', '{ "type": "module" }\n');
   files.set('build.json', JSON.stringify({ tag: pin.tag, commit: pin.commit, patches: patches.map((p) => p.id) }, null, 2) + '\n');
-  for (const [file, content] of files) {
-    const target = path.join(stage, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, content);
-  }
-}
-
-// The build that works stays reachable until the new one has taken its place.
-function replaceBuild(stage, { current, previous }) {
-  if (fs.existsSync(current)) {
-    fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
-    renameFolder(current, previous);
-  }
-  try {
-    renameFolder(stage, current);
-  } catch (error) {
-    if (fs.existsSync(previous)) renameFolder(previous, current);
-    throw error;
-  }
-  fs.rmSync(previous, { recursive: true, force: true, maxRetries: 5 });
+  writeFiles(stage, files);
 }
 
 export async function buildDesign({ dir, log, pin = PIN, patches = PATCHES, stripTypes }) {
   const strip = requireStripTypes(stripTypes);
   const folders = designFolders(dir).contents;
-  const source = fetchSource({ dir, pin, log });
-  const stage = workFolder(dir);
+  const source = fetchSource({ folders, pin, log });
+  const stage = workFolder(folders);
   try {
     writeBuild({ stage, source, pin, patches, stripTypes: strip });
     await smokeTest(stage);

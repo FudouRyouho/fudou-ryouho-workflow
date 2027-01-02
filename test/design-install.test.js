@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sandbox } from './support/design-fixture.js';
+import { sandbox } from './support/pinned-fixture.js';
 import { failOn } from './support/fail-on.js';
 
 const bin = path.join(import.meta.dirname, '..', 'bin', 'fudou-ryouho-workflow.js');

@@ -130,9 +130,18 @@ export async function runMenu({ ui, run, dir, home, env }) {
     asked('Uninstall preview', preview);
     if (preview.code !== 0) return;
     if (!(await ui.confirm({ message: 'Remove the rules block from these files? (a backup is taken first)', initialValue: false }))) return;
-    const purge = await ui.confirm({ message: 'Also delete the saved config, all backups and the design engine? This cannot be undone.', initialValue: false });
+    const purge = await ui.confirm({ message: 'Also delete the saved config, all backups, the design engine and the html-skill copy? This cannot be undone.', initialValue: false });
     if (purge === null) return;
     await exec('Uninstall', purge ? ['uninstall', '--purge'] : ['uninstall']);
+  };
+
+  // Shows what the command would do, and runs it only after a yes.
+  const installOrRemove = async (title, command, action) => {
+    const preview = await run([command, action, '--dry-run']);
+    asked(`${title} preview`, preview);
+    if (preview.code !== 0 || !/^would be /m.test(preview.text)) return undefined;
+    const message = action === 'install' ? 'Write these files? (a backup of the ones that change is taken first)' : 'Remove these from Claude Code? (a backup is taken first)';
+    return await ui.confirm({ message, initialValue: false }) ? exec(title, [command, action]) : undefined;
   };
 
   const design = async () => {
@@ -148,11 +157,21 @@ export async function runMenu({ ui, run, dir, home, env }) {
       const message = 'Download the pinned gentle-shell release and build its design engine? It can take a while, and installs nothing in Claude Code.';
       return await ui.confirm({ message, initialValue: false }) ? exec('Design', ['design', 'build']) : undefined;
     }
-    const preview = await run(['design', action, '--dry-run']);
-    asked('Design preview', preview);
-    if (preview.code !== 0 || !/^would be /m.test(preview.text)) return undefined;
-    const message = action === 'install' ? 'Write these files? (a backup of the ones that change is taken first)' : 'Remove these from Claude Code? (a backup is taken first)';
-    return await ui.confirm({ message, initialValue: false }) ? exec('Design', ['design', action]) : undefined;
+    return installOrRemove('Design', 'design', action);
+  };
+
+  const html = async () => {
+    const action = await ui.select({ message: 'HTML pages', options: [
+      { value: 'build', label: 'Get html-skill', hint: 'downloads the pinned release' },
+      { value: 'install', label: 'Install in Claude Code', hint: 'needs html-skill; shows a preview first' },
+      { value: 'uninstall', label: 'Uninstall from Claude Code', hint: 'keeps the copy of html-skill' },
+    ] });
+    if (!action) return undefined;
+    if (action === 'build') {
+      const message = 'Download the pinned html-skill release? It installs nothing in Claude Code.';
+      return await ui.confirm({ message, initialValue: false }) ? exec('HTML pages', ['html', 'build']) : undefined;
+    }
+    return installOrRemove('HTML pages', 'html', action);
   };
 
   const back = { value: 'back', label: 'Back' };
@@ -319,7 +338,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       asked('Engram', await run(args,ui));
     }
   };
-  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, design, uninstall };
+  const actions = { install, sync, upgrade, doctor, backups, config: configuration, projects, design, html, uninstall };
   ui.intro('fudou-ryouho-workflow');
   for (;;) {
     const choice = await ui.select({ message: 'What do you want to do?', options: [
@@ -331,6 +350,7 @@ export async function runMenu({ ui, run, dir, home, env }) {
       { value: 'config', label: 'Configuration' },
       { value: 'projects', label: 'Projects' },
       { value: 'design', label: 'Design' },
+      { value: 'html', label: 'HTML pages' },
       { value: 'uninstall', label: 'Uninstall' },
       { value: 'exit', label: 'Exit' },
     ] });

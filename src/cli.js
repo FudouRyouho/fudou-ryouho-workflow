@@ -22,6 +22,8 @@ import { purgeDataDir, uninstallAll } from './uninstall.js';
 import { runMenu } from './tui.js';
 import { designCommand } from './design/command.js';
 import { designInstalled } from './design/install.js';
+import { htmlCommand } from './html/command.js';
+import { htmlInstalled } from './html/install.js';
 import { cliVersion } from './version.js';
 import { jsonResult, jsonError } from './json-output.js';
 
@@ -56,6 +58,8 @@ Usage:
   fudou-ryouho-workflow design check [--json]  Say what the latest gentle-shell release changes in the design; never moves the pin or what is installed
   fudou-ryouho-workflow design install|uninstall [--dry-run]  Add or remove the design skills and server in Claude Code
   fudou-ryouho-workflow design mcp  Serve the design tools and canvas to an agent over stdio (started by the agent)
+  fudou-ryouho-workflow html build  Fetch the pinned html-skill release, the generator of offline HTML pages
+  fudou-ryouho-workflow html install|uninstall [--dry-run]  Add or remove the html-skill skill in Claude Code
 
 Missing values are asked interactively. Config lives in ~/.fudou-ryouho-workflow/.`;
 
@@ -154,6 +158,7 @@ export async function main(argv, io = {}) {
       return runStatus({ channel, cwd, config: loadConfig(dir)?.values ?? {} }, { ...io, home, env, log, json: rest.includes('--json') });
     }
     if (cmd === 'design') return await designCommand(rest, { ...io, dir, home, env, log, report, journal });
+    if (cmd === 'html') return htmlCommand(rest, { ...io, dir, home, env, log, report, journal });
     if (cmd === 'sync') {
       const { dryRun } = parse(rest, cmd, ['--dry-run']);
       const config = loadConfig(dir);
@@ -184,6 +189,7 @@ export async function main(argv, io = {}) {
         if (kept) log(`kept: ${kept} holds files this CLI did not make`);
         if (hadBackups && !opts.dryRun) log('Note: the backups are gone, including the snapshot of this run, so this cannot be undone with "restore".');
         if (designInstalled({ home, env })) log('Note: the design skills and server are still in Claude Code. Remove them with "design uninstall".');
+        if (htmlInstalled({ home, env })) log('Note: the html-skill skill is still in Claude Code and no longer works. Remove it with "html uninstall".');
       }
       return 0;
     }

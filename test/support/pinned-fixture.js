@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -85,7 +86,8 @@ const FILES = {
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=t', '-c', 'user.email=t@t', '-C', cwd, ...args],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-export function sandbox(changes = {}) {
+// `name` is the folder of the module in the data directory.
+export function sandbox(changes = {}, { files = FILES, name = 'design', io: defaults = (pin) => ({ designPin: pin, designPatches: [] }) } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'frw-design-'));
   const upstream = path.join(root, 'upstream');
   fs.mkdirSync(upstream);
@@ -104,11 +106,31 @@ export function sandbox(changes = {}) {
   };
   const data = path.join(root, 'data');
   const out = [];
-  const pin = release('v1.0.0', { ...FILES, ...changes });
+  const pin = release('v1.0.0', { ...files, ...changes });
   const run = (args, io = {}) => main(args, {
     env: { FUDOU_RYOUHO_WORKFLOW_HOME: data }, home: root, interactive: false, log: (m) => out.push(m),
-    ask: async () => { throw new Error('no prompt expected'); }, designPin: pin, designPatches: [], ...io,
+    ask: async () => { throw new Error('no prompt expected'); }, ...defaults(pin), ...io,
   });
-  const built = (...parts) => path.join(data, 'design', 'current', ...parts);
+  const built = (...parts) => path.join(data, name, 'current', ...parts);
   return { root, upstream, data, out, pin, release, run, built, text: () => out.join('\n'), rm: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+// Drives the real menu: each prompt takes the next answer, null is Esc.
+export function menuOf(s) {
+  return async (answers, io = {}) => {
+    const queue = [...answers];
+    const prompts = [];
+    const shown = [];
+    const next = async (options) => {
+      prompts.push(options);
+      assert.ok(queue.length, 'unexpected prompt: ' + options.message);
+      return queue.shift();
+    };
+    const ui = { intro() {}, outro() {}, select: next, confirm: next, text: next, show: (title, text, isError) => shown.push({ title, text, isError }) };
+    assert.equal(await s.run([], { interactive: true, ui, fetchLatest: async () => 'v1.0.0', ...io }), 0);
+    assert.equal(queue.length, 0, 'unused answers: ' + queue.join());
+    const confirms = prompts.filter((prompt) => 'initialValue' in prompt);
+    assert.ok(confirms.every((prompt) => prompt.initialValue === false), 'every question defaults to No');
+    return { prompts, shown, confirms, text: shown.map((row) => row.text).join('\n') };
+  };
 }
