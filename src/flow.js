@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { currentProject, gitAt, hubDirectory, quote, ssh, sshOptions } from './status-common.js';
+import { runClean } from './flow-clean.js';
+import { checksRefusal, gh, githubRepository, githubScript, gitRemote, hubProject, pushEnv, reason, sshCommand } from './flow-common.js';
+import { runRelease } from './flow-release.js';
+import { currentProject, gitAt, hubDirectory, quote, ssh } from './status-common.js';
 import { jsonResult } from './json-output.js';
 import { optionValue } from './option-value.js';
 
-const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish|pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]\n       fudou-ryouho-workflow flow merge <pr> --head <commit> [--no-checks] [--path <checkout>] [--dry-run] [--json]';
+const USAGE = 'Usage: fudou-ryouho-workflow flow push|publish|pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]\n       fudou-ryouho-workflow flow merge <pr> --head <commit> [--no-checks] [--path <checkout>] [--dry-run] [--json]\n       fudou-ryouho-workflow flow clean | flow release: see "fudou-ryouho-workflow --help"';
 
 function parse(args) {
   const [step, ...rest] = args;
@@ -30,43 +32,6 @@ function parse(args) {
   return options;
 }
 
-// Unlike the read-only helpers in status-common, this one has to reach the hub.
-function gitRemote(args, { cwd, env }) {
-  return execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe', timeout: 120000 });
-}
-
-function gh(args) {
-  return execFileSync('gh', args, { encoding: 'utf8', stdio: 'pipe', timeout: 120000 });
-}
-
-function pushEnv(env) {
-  const result = { ...env, GIT_SSH_COMMAND: ['ssh', ...sshOptions].join(' ') };
-  // A selected checkout must not inherit another repository's location.
-  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_NAMESPACE']) delete result[key];
-  return result;
-}
-
-const reason = error => String(error.stderr ?? '').trim().split(/\r?\n/).slice(-3).join(' ') || error.message;
-
-// The hub's `github` remote names the repository; the PC has no such remote.
-const githubScript = repo => `set -eu
-cd ${hubDirectory(repo)}
-git remote get-url github
-`;
-
-// Names of the checks that are not green, split by why.
-function checks(rollup) {
-  const failing = [];
-  const pending = [];
-  for (const check of rollup) {
-    const name = check.name ?? check.context;
-    const state = check.status ? (check.status === 'COMPLETED' ? check.conclusion : 'PENDING') : check.state;
-    if (['PENDING', 'EXPECTED'].includes(state)) pending.push(name);
-    else if (!['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(state)) failing.push(name);
-  }
-  return { failing, pending };
-}
-
 // Why this pull request must not be merged, or nothing.
 function refusal(pr, { head, noChecks }) {
   if (pr.state !== 'OPEN') return 'The pull request is ' + pr.state.toLowerCase() + '.';
@@ -75,12 +40,7 @@ function refusal(pr, { head, noChecks }) {
     return 'Its head is ' + pr.headRefOid.slice(0, 7) + ', not the audited ' + head.slice(0, 7) + '.';
   }
   if (pr.mergeable !== 'MERGEABLE') return 'The pull request is not mergeable (' + pr.mergeable + ').';
-  const rollup = pr.statusCheckRollup ?? [];
-  const { failing, pending } = checks(rollup);
-  if (failing.length) return 'Checks failing: ' + failing.join(', ');
-  if (pending.length) return 'Checks pending: ' + pending.join(', ');
-  if (!rollup.length && !noChecks) return 'The pull request has no checks yet. Use --no-checks if it has none.';
-  return null;
+  return checksRefusal(pr.statusCheckRollup ?? [], noChecks, 'The pull request');
 }
 
 function runMerge(options, io) {
@@ -95,14 +55,12 @@ function runMerge(options, io) {
   if (options.dryRun) {
     // The repository is only known once the hub answers.
     result.commands = [
-      `ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${githubScript(repo)}EOF`,
+      sshCommand(config.host, githubScript(repo)),
       `gh pr view ${pr} --repo <owner/name>`,
       'gh ' + mergeArgs('<owner/name>').join(' '),
     ];
   } else {
-    const url = flowSSH(config.host, githubScript(repo)).trim();
-    const repository = /^(?:https:\/\/(?:[^/@]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1];
-    if (!repository) throw new Error('The github remote on the hub is not a GitHub repository.');
+    const repository = githubRepository(flowSSH(config.host, githubScript(repo)).trim());
     const view = () => JSON.parse(flowGh(['pr', 'view', pr, '--repo', repository, '--json',
       'state,isDraft,mergeable,headRefOid,headRefName,baseRefName,statusCheckRollup']));
     const found = view();
@@ -155,11 +113,7 @@ function printMerge(result, log) {
 
 // Everything that can be refused is refused here, before the first write.
 function preflight(host, hubHome, step, cwd) {
-  const project = currentProject(host, hubHome, 'git', cwd, 'flow ' + step);
-  const fetchUrl = gitAt(cwd, 'remote', 'get-url', 'origin');
-  if (gitAt(cwd, 'remote', 'get-url', '--push', '--all', 'origin') !== fetchUrl) {
-    throw new Error('The push URL of origin differs from the configured hub.');
-  }
+  const project = hubProject({ host, hubHome }, 'git', step, cwd);
   const ref = 'refs/heads/' + project.branch;
   const commit = gitAt(cwd, 'rev-parse', '--verify', ref);
   const uncommitted = gitAt(cwd, 'status', '--porcelain').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -251,6 +205,8 @@ function print(result, log) {
 
 export function runFlow(args, io) {
   const { config, env, log, json, flowPush = gitRemote, flowSSH = ssh } = io;
+  if (args[0] === 'clean') return runClean(args.slice(1), io);
+  if (args[0] === 'release') return runRelease(args.slice(1), io);
   const options = parse(args);
   if (options.step === 'merge') return runMerge(options, io);
   const cwd = options.path ? path.resolve(options.path) : io.cwd;
@@ -272,17 +228,16 @@ export function runFlow(args, io) {
   let code = 0;
 
   const gitSsh = `GIT_SSH_COMMAND=${quote(pushEnv(env).GIT_SSH_COMMAND)} `;
-  const sshCommand = script => `ssh ${sshOptions.join(' ')} -- ${config.host} 'sh -s' <<'EOF'\n${script}EOF`;
 
   if (options.dryRun && pull) {
     // The default branch and its tip are only known once the hub answers.
-    result.commands = [sshCommand(pullScript(repo)), gitSsh + 'git fetch origin',
+    result.commands = [sshCommand(config.host, pullScript(repo)), gitSsh + 'git fetch origin',
       'git switch --no-overwrite-ignore <default branch>', 'git merge --ff-only --no-overwrite-ignore <hub tip>'];
   } else if (options.dryRun) {
     // POSIX shell form of exactly what would run.
     result.commands = [`${gitSsh}git push origin ${quote(refspec)}`];
     if (publish) {
-      result.commands.push(sshCommand(publishScript({ repo, ref, refspec })));
+      result.commands.push(sshCommand(config.host, publishScript({ repo, ref, refspec })));
     }
   } else if (pull) {
     result.previous = branch;

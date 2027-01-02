@@ -46,6 +46,8 @@ Usage:
   fudou-ryouho-workflow flow publish [--path <checkout>] [--dry-run] [--expect <preview>] [--json]  Push to the hub, then from the hub to GitHub
   fudou-ryouho-workflow flow pull [--path <checkout>] [--dry-run] [--expect <preview>] [--json]  Update the default branch from GitHub through the hub
   fudou-ryouho-workflow flow merge <pr> --head <commit> [--no-checks] [--path <checkout>] [--dry-run] [--json]  Merge an audited pull request
+  fudou-ryouho-workflow flow clean [<branch>...] [--path <checkout>] [--dry-run] [--json]  List merged branches; with names, delete them on GitHub, the hub and this PC
+  fudou-ryouho-workflow flow release <tag> --commit <commit> --notes-file <file>|--generate-notes [--no-checks] [--path <checkout>] [--dry-run] [--json]  Tag and release a merged commit whose checks are green
   fudou-ryouho-workflow sync [--dry-run]
   fudou-ryouho-workflow config path|show [--json]|get <key>|set <key> <value>
   fudou-ryouho-workflow doctor [engram [--remote|--fix|--projects|--project <name|path>]] [--json]  Local checks, project identity, remote probes or confirmed repair
