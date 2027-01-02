@@ -47,3 +47,12 @@ test('no other guide orders deleting the identity file', () => {
     assert.match(text, /\.git\/info\/exclude/, file);
   }
 });
+
+test('the delivery skill names only flow steps that the CLI has, and no raw delivery command', () => {
+  const help = fs.readFileSync(new URL('../src/cli.js', import.meta.url), 'utf8');
+  for (const file of ['SKILL.md', 'audit.md', 'cleanup.md', 'stacked.md']) {
+    const text = skill('skill-workflow/' + file);
+    for (const [, step] of text.matchAll(/fudou-ryouho-workflow flow (\w+)/g)) assert.match(help, new RegExp('flow (?:\\w+\\|)*' + step + '\\b'), step);
+    assert.doesNotMatch(text, /git push|git branch -[dD]|push github|gh release create/, file);
+  }
+});

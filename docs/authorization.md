@@ -4,9 +4,11 @@
 
 This applies to targets that carry the full rules. The Claude target with the skill installed gets
 the short block instead: an order in the current turn, usually a `/skill-workflow` invocation,
-authorizes the steps it names and nothing else.
+authorizes the steps it names and nothing else. In `/skill-workflow`, the invocation covers the work and the
+push to the hub; with the branch ready the agent stops once, and a yes there authorizes the sequence it
+listed until it ends. A failure, a changed scope or a possible loss stops it again.
 
-Each operation runs only on its exact trigger phrase. The phrase is the explicit authorization, with two limits:
+With the full rules, each operation runs only on its exact trigger phrase. The phrase is the explicit authorization, with two limits:
 
 - **Scope**: it covers `<host>` and that one operation, nothing else.
 - **Lifetime**: it does not carry over to the next turn. A later operation needs its own phrase.

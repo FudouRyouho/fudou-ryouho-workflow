@@ -36,4 +36,4 @@ After the yes, follow the project's release steps. If its rules name a tool that
 
 ## 6. Hand over
 
-Stop there. List what is pending, in order: push, pull request, merge, tag and release. The tag goes on the commit that reached the default branch, never on the release branch. Suggest `/skill-workflow` for the delivery when the project uses it, and say that the tag needs its own order.
+Stop there. List what is pending, in order: push, pull request, merge, tag and release. The tag goes on the commit that reached the default branch, never on the release branch. Suggest `/skill-workflow` for the delivery when the project uses it: one approval there covers the whole list.

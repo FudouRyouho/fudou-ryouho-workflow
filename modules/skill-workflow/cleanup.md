@@ -1,16 +1,14 @@
 # Delete merged branches
 
-Only on the user's order, for the branches the order covers. Never the default branch.
+For a task that is only this. In a delivery, the yes already covers its own branches.
 
-1. `fudou-ryouho-workflow flow pull`, when ordered or already done, so the local default branch is current.
-2. Refresh every copy: `git fetch --prune origin`, and
-   `ssh {{host}} 'git -C ~/projects/<name>/<name>.git fetch --prune github'`.
-3. For each branch, run `git merge-base --is-ancestor <ref> <default>` on every copy that exists:
-   `<branch>` and `origin/<branch>` on the PC, `<branch>` and `github/<branch>` on the hub. A remote
-   copy can hold commits the local one lacks. If any check fails, leave the branch everywhere and
-   report it. A squash or rebase merge also fails here.
-4. Delete on GitHub from the hub: `ssh {{host}} 'git -C ~/projects/<name>/<name>.git push github --delete <branch>'`.
-5. Delete on the hub: `git push origin --delete <branch>`.
-6. Delete on the PC: `git branch -d <branch>`. Never `-D`.
+1. `fudou-ryouho-workflow flow pull` if the default branch may be behind. It switches the checkout to it.
+2. `fudou-ryouho-workflow flow clean` lists the merged branches and the ones it keeps, with the reason.
+   It deletes nothing.
+3. If the invocation already covers them (by name, or "the merged ones"), go on. Otherwise show the
+   list and wait.
+4. `fudou-ryouho-workflow flow clean <branch>...` deletes them on GitHub, the hub and the PC.
 
-Report what was deleted in each place and the commit each branch pointed to.
+Leave what it keeps. Do not delete a copy by hand. A squash or rebase merge is kept too: report it.
+A branch checked out in a worktree needs that worktree removed first. Before asking, look at its
+uncommitted and ignored files, which would be lost, and name them.
