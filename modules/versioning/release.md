@@ -2,7 +2,7 @@
 
 ## 1. Where it stands
 
-Read the rules and the current milestone. Find the last version and compare the places that hold it: manifests, local tag, changelog. If they differ, report it and ask which one is right before going on. A missing local tag proves nothing about the remote: say so, and ask before querying it.
+Read the rules and the current milestone. Find the last version and compare the places that hold it: manifests, local tag, changelog. If they differ, report it and ask which one is right before going on. A missing local tag proves nothing about the remote: check GitHub, or say that it was not checked.
 
 ## 2. Is it ready?
 

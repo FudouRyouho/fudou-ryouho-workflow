@@ -1,53 +1,33 @@
 # Define the rules
 
-Agree with the person on how this project versions itself. This is a short close, not an exam: they decide what the project promises, you bring the versioning knowledge.
+Talk with the person until you both understand **why this project would be versioned**, and then how. The why comes first and is theirs: they may want to mark a stable version, know which copy is running, or nothing at all. Invoking this skill does not prove that the project needs versions. Ending with "not now" is a good result.
 
-## Before asking
+## See where it stands
 
-- Look up the facts: every place that holds a version number, local tags, changelog, release notes, automatic checks, milestones named in the documents, and who uses the project. Ask before querying GitHub or any other remote.
-- Report what you found in two or three lines, contradictions included.
-- Skip what is already settled. Name real parts and real changes of this project in every question.
-- Give a recommended answer to each question, worded so that "yes" accepts it.
-- At most two rounds. Invoking this skill accepts its rounds over a standing rule to ask one question at a time.
-- "I don't know" is a real answer. Explain the difference with one case of this project and recommend. If it is still open, write your recommendation in the rules marked as provisional, with what would settle it.
+Before speaking, form a picture of the project as it is **today**: what it does, whether it is still moving or already covers what it set out to do, and who depends on it. Compare the sources: commits, branches and tags, the code, issues and milestones, and the documents.
 
-## Round 1: the purpose
+A document tells what someone believed the day it was written. Check its date against the commits that came after it, and its claims against the code or GitHub, before you build on it. When two sources disagree, one of them may just be old: say what each one shows and ask, don't call it an error.
 
-1. **What is versioning for here?** Who looks at the number, and what do they decide with it? Examples: whether to update, which copy is installed, what was finished and when.
-2. **What does the number promise?** Name the one thing that must keep working between versions, such as a file format, a command or saved data. If nobody depends on anything yet, say so: then the number marks progress.
-3. **One version or several?** Recommend one when the parts are used and released together. Several only when someone can use one part without the others.
+## Open with the why
 
-## Round 2: evolution and criteria
+Start with what you saw, what supports it, and one question about their intention. Something like:
 
-Show the draft rules, already filled in from round 1, and ask about what is open:
+> The project has no versions, and it looks finished for what it set out to do: no commits since March and no open issues. Why do you want to version it now? To mark this as a stable first version, or do you plan to keep adding to it?
 
-4. **How does it evolve?** What raises each number, what needs no release, where it starts, and what has to be true to reach `1.0.0`. Say explicitly where a compatible addition goes while on `0.x`: projects differ, and it is the case that gets forgotten.
-5. **When does a version close?** By goal, when its criteria are met, or by accumulated changes. Recommend by goal for new capabilities, and let fixes go out when they are ready.
-6. **Which tools count from the start?** Propose only the ones that earn their place:
+If it looks alive, half done or abandoned, say that instead. Word it as a reading they can correct. Don't recommend rules yet, and don't list every problem you found: mention one only if it changes this decision.
 
-| Tool | Answers | Recommend when |
-|---|---|---|
-| Milestone | What are we trying to achieve now? | Work tends to scatter or grow |
-| Issue | What is pending, and does it serve the goal? | There is more work than fits in one session |
-| Changelog | What changed for whoever uses it? | Always, even if short |
-| Version check | Do all the numbers match? | The number lives in more than one place |
-| Automatic checks (CI) | Does it still work? | There are tests that finish in a reasonable time |
+## Follow the answer
 
-When milestones are used, recommend these limits: one sentence as the goal, exit criteria that can be checked, only one in progress, and an issue enters only if it serves the sentence. Work discovered on the way enters only if it does too.
+Let the answer decide what comes next. Ask only what is open and would change the rules, in short rounds, with your recommendation and **the reason for it in this project**. If the only reason is that this guide mentions it, leave it out. "I don't know" is a real answer: show the difference with a real case, recommend, and mark it provisional.
 
-## Prove it before writing
+By the end these should be clear, whether asked, answered along the way or not needed here:
 
-Run three real or likely changes of this project through the draft: a fix, a compatible addition and a change that breaks the promise. For each one show the resulting number and who notices. If two readings of a rule give different numbers, fix the rule.
+- **The purpose.** Who looks at the number and what it promises them.
+- **How it evolves.** What raises each number, what needs no version, where it starts, and whether the parts go together or apart. On `0.x`, say where a compatible addition goes. A finished project may need just a name for what exists and one line about fixes.
+- **What is accepted from the start.** When a version closes, and which tools help with that: milestones, issues, a changelog, a check that the numbers match, CI. Each one solves a problem; recommend it when this project has that problem. If they use milestones, one sentence as the goal, exit criteria that can be checked, and one in progress at a time keep the work focused.
 
-## Write it
+## Show it before writing
 
-After the yes, write `docs/versioning.md`, or the place the project already uses, in the language of its documents:
+Show the rules as they would be written, as short as the project allows, tried on real changes from its history. If two readings give different numbers, fix the rule. Say what you could not verify and what you assumed.
 
-1. What the number is for and what it promises.
-2. What is versioned, and which place is the source of the number.
-3. What raises each number, in a table with the examples just proved.
-4. When a version closes, and the current milestone with its exit criteria.
-5. Which tools are used, and for what.
-6. How a version is released, step by step, with the steps that need the owner's order marked.
-
-Keep it to what was agreed. Do not raise a number, create a changelog or add a check unless the yes covered it.
+After the yes, write them to `docs/versioning.md`, or where the project already keeps them, in the language of its documents. Raising a number, creating a changelog or adding a check needs its own yes.

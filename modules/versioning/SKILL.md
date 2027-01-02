@@ -12,7 +12,9 @@ Run only when the user invokes `/versioning`. It decides **what the number means
 ## Hard Rules
 
 - The project's rules win over this skill and over habits from other projects. Never correct them in passing: point out the problem and ask.
-- Write for someone who does not version software for a living. Explain each term the first time, with a real case from this project.
+- Write for someone who does not version software for a living. Explain a term when they need it to decide, with a real case from this project.
+- Back every claim and recommendation with what you checked, and name it. A document is a clue about the past, not proof of today.
+- Invoking this skill allows read-only queries to the project's own GitHub repository: issues, milestones, releases and tags. If you cannot tell which one it is, ask. If the query fails, say it was not checked.
 - Never decide the number from commit types alone. They are evidence; the rules and what people notice decide.
 - Propose, give the reason, wait for a yes. Write nothing before it.
 - A published version is never edited or renumbered. Fix it with a new one.
@@ -33,7 +35,7 @@ Rules may live in `docs/versioning.md`, `docs/release.md`, the README or a contr
 
 ## Output Contract
 
-Return: what was agreed or proposed with its reason, files changed, what was not verified, what you assumed, and the next steps that need an order.
+Return: what was agreed or proposed with its reason, or that versioning is not needed now, files changed, what was not verified, what you assumed, and the next steps that need an order.
 
 ## References
 
